@@ -1,4 +1,4 @@
-// Typology Bench by Milena Rakocevic (MIAWS). Public MIAWS copy, 8-12-2026: same engine and numbers as the original;
+// Typology Bench by Milena Rakočević (MIAWS). Public MIAWS copy, 8-12-2026: same engine and numbers as the original;
 // only the colours now come from the MIAWS tokens (white paper, ink lines) and a small hook (window.__bench) lets the
 // recording script drive it. Every structural calculation is untouched.
 import * as M from './model.js';

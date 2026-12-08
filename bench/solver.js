@@ -1,5 +1,5 @@
 // In-browser solver: Pyodide (CDN) + numpy + PyNite 2.0.2 (MIT, D. Craig Brinck) from the wheel in ./vendor.
-// Public MIAWS copy of Milena Rakocevic's Typology Bench: the original carried Pyodide and numpy embedded; this one loads them
+// Public MIAWS copy of Milena Rakočević's Typology Bench: the original carried Pyodide and numpy embedded; this one loads them
 // from jsdelivr so the page stays light. PyNite's optional plotting and reporting imports are stubbed (not used here).
 const PYODIDE_INDEX = 'https://cdn.jsdelivr.net/pyodide/v0.29.4/full/';
 const WHEEL = 'vendor/pynitefea-2.0.2-py3-none-any.whl';
