@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Typology Bench · MIAWS Foundations</title>
+<meta name="description" content="Same span, same load, nine ways to carry it. A browser bench that solves IPE, HEB, hollow sections, cellular beams and four trusses with PyNite, and compares steel, cost and CO₂ for the whole floor. MIAWS Foundations.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<!-- MIAWS tokens (07_BRAND_AND_ASSETS/MIAWS_Design_System/tokens.css), pasted inline: a public page cannot read the Drive -->
+<style>:root{--magenta:#E50DE5;--magenta-ink:#AE0AAE;--ink:#111111;--ink-soft:#3A3A3A;--ink-muted:#6E6E6E;--on-magenta:#0A0A0A;--canvas:#FFFFFF;--night:#0A0A0A;--raised:#F2F2F2;--hair:#DCDCDC;--paper:#F4F4F4;--data-negative:#B5544E;--data-positive:#2E7D4F;--lav:#C4B4EE;--lav-deep:#7A68B0;--lav-wash:#F0EDF7;--layer-orange:#FF6A1A;--layer-lime:#C6FF2E;--layer-red:#E8323C;--layer-yellow:#FFD21F;--layer-green:#1FBF5B;--layer-teal:#18C7C0;--layer-blue:#2F6BFF;--layer-purple:#8A3FFC;--layer-pink:#FF5FA8;--mat-steel:#4F5B66;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace;--track-label:.24em}</style>
+<style>
+:root{
+  /* Typology Bench names, mapped onto the MIAWS tokens: white paper, ink lines, square corners, one magenta (Apply) */
+  --bg:var(--canvas); --panel:var(--canvas); --panel-2:var(--raised); --line:var(--hair); --line-2:var(--hair);
+  --text:var(--ink); --muted:var(--ink-muted); --faint:var(--ink-muted);
+  --accent:var(--ink); --select:var(--lav-deep);
+  --ok:var(--data-positive); --warn:var(--layer-orange); --hot:var(--layer-orange); --bad:var(--data-negative);
+  --sans:Inter, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box;border-radius:0!important}
+html,body{height:100%;margin:0}
+body{background:var(--hair);color:var(--text);font:12.5px/1.4 var(--sans);overflow:hidden;
+  display:grid;grid-template-rows:50px minmax(0,1fr) 272px;grid-template-columns:330px minmax(0,1fr) 440px;gap:1px;}
+body>*{min-width:0;min-height:0}
+button,select,input{font:inherit;color:inherit}
+h1{font-size:15px;font-weight:700;margin:0;letter-spacing:-.01em}
+h2{font-size:10px;font-weight:700;margin:0;color:var(--ink);text-transform:uppercase;letter-spacing:var(--track-label)}
+small{color:var(--muted)}
+.num,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+
+/* header */
+header{grid-column:1/4;display:flex;align-items:center;gap:10px;padding:0 12px;flex-wrap:nowrap;overflow:hidden;white-space:nowrap;background:var(--canvas)}
+header .brand{display:flex;align-items:center;gap:12px;min-width:0}
+header .brand svg.wm{height:13px;width:auto;flex:none}
+header .brand .t{display:flex;flex-direction:column;line-height:1.15}
+header .brand .t small{font-size:10.5px}
+header .sep{width:1px;height:24px;background:var(--hair);flex:none}
+.group{display:flex;align-items:center;gap:6px}
+.group>span{color:var(--muted);font-size:11px}
+.seg{display:inline-flex;border:1px solid var(--ink);overflow:hidden;background:var(--canvas)}
+.seg button{border:0;background:transparent;padding:5px 9px;cursor:pointer;color:var(--ink-soft);font-size:11.5px;font-weight:500;border-right:1px solid var(--hair)}
+.seg button:last-child{border-right:0}
+.seg button:hover{background:var(--raised)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--canvas)}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--hair);padding:4px 9px;background:var(--canvas);cursor:pointer;font-size:11.5px;color:var(--muted);user-select:none}
+.chip input{accent-color:var(--ink);margin:0;width:13px;height:13px}
+.chip:has(input:checked){color:var(--ink);border-color:var(--ink)}
+.btn{border:1px solid var(--ink);background:var(--canvas);padding:5px 10px;cursor:pointer;font-size:11.5px;font-weight:600}
+.btn:hover{background:var(--raised)}
+.btn.primary{background:var(--ink);color:var(--canvas)}
+.btn.primary:hover{background:var(--ink-soft)}
+.btn:disabled{opacity:.45;cursor:default}
+.status{margin-left:auto;display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;color:var(--muted);max-width:380px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status i{width:8px;height:8px;border-radius:50%!important;background:var(--hair);flex:none}
+.status.ready i{background:var(--ok)} .status.busy i{background:var(--warn);animation:pulse 1s infinite} .status.err i{background:var(--bad)}
+@keyframes pulse{50%{opacity:.3}}
+.apply{background:var(--magenta);color:var(--on-magenta);text-decoration:none;font-weight:700;font-size:11px;letter-spacing:.14em;text-transform:uppercase;padding:7px 12px;flex:none}
+.apply:hover{filter:brightness(1.06)}
+
+/* panels */
+.panel{background:var(--canvas);display:flex;flex-direction:column;overflow:hidden}
+.panel .hd{display:flex;align-items:center;gap:8px;padding:8px 12px 5px;border-bottom:1px solid var(--hair);flex:none}
+.panel .hd .cap{margin-left:auto;color:var(--faint);font-size:10.5px}
+.panel .bd{padding:6px 12px;overflow:hidden;min-height:0}
+.panel .bd.grow{flex:1 1 auto;overflow-y:auto}
+
+/* model rail */
+.param{display:grid;grid-template-columns:1fr auto;gap:0 8px;align-items:center;padding:2px 0}
+.param label{font-size:11.5px;color:var(--ink-soft)}
+.param b{font-family:var(--mono);font-weight:500;font-size:11.5px;color:var(--text)}
+.param input[type=range]{grid-column:1/3;width:100%;height:14px;margin:0;accent-color:var(--ink)}
+.factors{display:grid;grid-template-columns:1fr 62px 62px;gap:2px 6px;align-items:center;margin-top:6px;padding-top:6px;border-top:1px solid var(--hair)}
+.factors .fh{font-size:9.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.1em;text-align:right}
+.factors .fh:first-child{text-align:left}
+.factors .fl{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.factors input{width:62px;background:var(--canvas);border:1px solid var(--hair);padding:1px 4px;font-size:11px;font-family:var(--mono);text-align:right}
+.fnote{font-size:10px;color:var(--faint);line-height:1.3;margin-top:4px}
+.typ{display:grid;gap:2px}
+.typ .row{display:grid;grid-template-columns:13px 24px minmax(0,1fr) auto 30px;gap:0 6px;align-items:center;padding:2px 5px;cursor:pointer;border:1px solid transparent;height:27px}
+.typ .row:hover{background:var(--raised)}
+.typ .row.sel{background:var(--lav-wash);border-color:var(--lav)}
+.typ .row input{accent-color:var(--ink);margin:0;width:13px;height:13px}
+.typ .row .glyph{width:26px;height:20px;display:block}
+.typ .row .glyph svg{width:26px;height:20px;display:block}
+.typ .row .name{font-size:11.5px;font-weight:500;line-height:1.2;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.typ .row .name .lane{width:8px;height:8px;flex:none}
+.typ .row .secs{display:flex;gap:3px}
+.typ .row select{width:112px;min-width:0;background:var(--canvas);border:1px solid var(--hair);padding:1px 2px;font-size:10.5px;font-family:var(--mono)}
+.typ .row .secs.two select{width:62px}
+.typ .row .auto{border:1px solid var(--hair);background:transparent;font-size:9.5px;padding:2px 3px;cursor:pointer;color:var(--muted);width:30px}
+.typ .row .auto:hover{color:var(--ink);border-color:var(--ink)}
+.typ .row.off .name,.typ .row.off .glyph{opacity:.4}
+
+/* 3D view */
+.view{position:relative;background:var(--canvas);overflow:hidden}
+.view canvas{display:block;width:100%;height:100%}
+.labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;transform:translate(-100%,-50%);font-size:11px;color:var(--ink-soft);white-space:nowrap;pointer-events:auto;cursor:pointer;padding:2px 6px;background:rgba(255,255,255,.82)}
+.lbl:hover{color:var(--ink)}
+.lbl.sel{color:var(--select);font-weight:700}
+.lbl.rxn{color:var(--ink);font-family:var(--mono);font-size:10.5px;transform:translate(-50%,0);background:transparent}
+.viewbar{position:absolute;left:10px;top:10px;z-index:2;display:flex;gap:8px}
+.legend{position:absolute;right:12px;bottom:10px;z-index:2;font-size:10.5px;color:var(--muted);text-align:right}
+.legend .bar{height:6px;width:190px;margin:4px 0 2px auto;background:linear-gradient(90deg,var(--layer-green) 0%,var(--layer-yellow) 45%,var(--layer-orange) 80%,var(--layer-red) 100%)}
+.legend .ticks{display:flex;justify-content:space-between;width:190px;margin-left:auto;font-family:var(--mono);font-size:10px}
+.hint{position:absolute;left:12px;bottom:10px;font-size:10.5px;color:var(--faint);z-index:2;font-family:var(--mono)}
+
+/* inspector */
+.sel-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.sel-head .nm{font-size:14px;font-weight:700}
+.pill{display:inline-block;font-family:var(--mono);font-size:10.5px;padding:2px 7px;background:var(--raised);color:var(--text);white-space:nowrap;line-height:1.5}
+.pill.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)} .pill.warn{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--ink)} .pill.bad{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.secbox{display:grid;grid-template-columns:186px 1fr;gap:10px;margin-top:6px;align-items:start}
+.secbox svg{display:block;width:100%;height:auto;background:var(--paper);border:1px solid var(--hair)}
+.props{display:grid;grid-template-columns:auto 1fr;gap:1px 8px;font-size:11px;line-height:1.25;align-content:start;margin:0}
+.props dt{color:var(--muted);margin:0}
+.props dd{margin:0;font-family:var(--mono);text-align:right}
+.props .hr{grid-column:1/3;height:1px;background:var(--hair);margin:2px 0}
+.strip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;margin-top:2px}
+.strip .cell{min-width:0;text-align:center;cursor:pointer;padding:2px 1px;border:1px solid transparent}
+.strip .cell:hover{background:var(--raised)}
+.strip .cell.sel{background:var(--lav-wash);border-color:var(--lav)}
+.strip .cell svg{display:block;width:100%;height:62px}
+.strip .cell span{display:block;font-size:9.5px;color:var(--muted);line-height:1.15;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip .cell.sel span{color:var(--select)}
+.cmp{margin-top:2px;display:grid;gap:1px}
+.cmp .crow{display:grid;grid-template-columns:112px 1fr 54px;gap:8px;align-items:center;cursor:pointer;padding:1px 4px;height:17px}
+.cmp .crow:hover{background:var(--raised)}
+.cmp .crow.sel{background:var(--lav-wash)}
+.cmp .crow .n{font-size:11px;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmp .crow .n i{width:8px;height:8px;flex:none}
+.cmp .crow .track{height:8px;background:var(--raised);position:relative;overflow:hidden}
+.cmp .crow .track b{position:absolute;left:0;top:0;bottom:0}
+.cmp .crow .track i{position:absolute;top:-2px;bottom:-2px;width:1px;background:var(--bad)}
+.cmp .crow .v{font-family:var(--mono);font-size:11px;text-align:right}
+.cmp .best{font-size:10.5px;color:var(--muted);margin-top:1px}
+
+/* results strip */
+footer.panel{grid-column:1/4}
+footer .bd{padding:0 12px 6px}
+footer .path{display:flex;gap:16px;align-items:center;padding:4px 0 2px;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden}
+footer .path b{font-family:var(--mono);color:var(--text);font-weight:500}
+footer .verdict{display:flex;gap:18px;align-items:center;padding:5px 0 3px;font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;border-top:1px solid var(--ink);margin-top:2px}
+footer .verdict b{font-family:var(--mono);font-weight:700}
+footer .verdict .mut{color:var(--muted);font-size:10.5px}
+footer .credit{font-size:10px;color:var(--faint);padding-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+footer .credit a{color:inherit}
+td.dim{color:var(--faint)}
+td .star{color:var(--select);font-size:10px}
+table{width:100%;border-collapse:collapse;font-size:11.5px;table-layout:fixed}
+th{font-weight:600;color:var(--muted);text-align:right;padding:1px 8px;border-bottom:1px solid var(--ink);font-size:10.5px;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td{padding:0 8px;border-bottom:1px solid var(--hair);text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:17px}
+td:first-child{font-family:var(--sans)}
+td .lane{display:inline-block;width:8px;height:8px;margin-right:6px;vertical-align:-1px}
+td .mini{display:inline-block;vertical-align:middle;width:120px;height:16px}
+tbody tr{cursor:pointer}
+td .pill{line-height:1.2;padding:1px 6px}
+tbody tr:hover td{background:var(--raised)}
+tr.sel td{background:var(--lav-wash)}
+tr.sel td:first-child{color:var(--select);font-weight:600}
+.err{color:var(--bad);font-family:var(--mono);font-size:11px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.29.4/full/pyodide.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg class="wm" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4314 1021" aria-label="miaws"><g transform="translate(0,794) scale(1,-1)" fill="currentColor"><path transform="translate(0,0)" d="M454 454V568H0V0H114V454H454V0H568V454ZM1021 0V454H908V568H568V454H908V0Z"/><path transform="translate(1249,0)" d="M227 681V794H113V681ZM227 0V568H0V454H114V0Z"/><path transform="translate(1703,0)" d="M454 113H113V227H0V113H113V0H568V454H454V568H113V454H454V340H113V227H454Z"/><path transform="translate(2498,0)" d="M227 113V340H113V568H0V340H113V113H227V0H340V113ZM681 113V227H567V454H454V227H567V113H681V0H794V113ZM1022 340V568H908V340ZM794 340V113H908V340ZM340 227V113H454V227Z"/><path transform="translate(3633,0)" d="M0 454V341H114V227H454V113H568V227H454V341H114V454ZM568 454V568H114V454ZM0 113V0H454V113Z"/></g></svg>
+    <span class="sep"></span>
+    <div class="t"><h1>Typology Bench</h1><small>nine ways to carry one floor</small></div>
+  </div>
+  <span class="sep"></span>
+  <div class="group"><span>Support</span><div class="seg" id="seg-support"><button data-v="1">Continuous</button><button data-v="0">Pinned</button></div></div>
+  <div class="group"><span>Steel</span><div class="seg" id="seg-fy"><button data-v="275">S275</button><button data-v="355">S355</button></div></div>
+  <div class="group"><span>Truss depth</span><div class="seg" id="seg-depth"></div></div>
+  <label class="chip"><input type="checkbox" id="in-selfWeight">Self-weight</label>
+  <label class="chip" title="two parallel members per strip, each with half the tributary width"><input type="checkbox" id="in-double">Double</label>
+  <button class="btn primary" id="btn-auto">Auto-size all</button>
+  <div class="status" id="status"><i></i><span id="status-txt">Starting</span></div>
+  <a class="apply" href="https://miaws.com/apply" target="_blank" rel="noopener">Apply</a>
+</header>
+
+<aside class="panel rail">
+  <div class="hd"><h2>Model</h2><span class="cap">one floor strip</span></div>
+  <div class="bd" id="ctl-body"></div>
+  <div class="hd"><h2>Typologies</h2><span class="cap">click a row to inspect</span></div>
+  <div class="bd grow"><div class="typ" id="typ-list"></div></div>
+</aside>
+
+<main class="view" id="view">
+  <div class="viewbar">
+    <div class="seg"><button id="v-axo" aria-pressed="true">Axo</button><button id="v-elev">Elevation</button><button id="v-plan">Plan</button></div>
+    <button class="btn" id="v-fit">Fit</button>
+    <div class="seg" id="seg-scale"><button data-v="1">Deflection ×1</button><button data-v="20">×20</button><button data-v="50">×50</button><button data-v="100">×100</button></div>
+  </div>
+  <div class="labels" id="labels"></div>
+  <div class="legend">utilisation σ / f<sub>y</sub><div class="bar"></div><div class="ticks"><span>0</span><span>50 %</span><span>100 %</span></div></div>
+  <div class="hint" id="hint"></div>
+</main>
+
+<aside class="panel inspector">
+  <div class="hd"><h2>Selected element</h2><span class="cap" id="sel-cap"></span></div>
+  <div class="bd" id="sel-body"></div>
+  <div class="hd"><h2>Cross-sections at one scale</h2><span class="cap" id="strip-cap"></span></div>
+  <div class="bd" id="strip"></div>
+  <div class="hd"><h2>Compare</h2><div class="seg" id="seg-metric" style="margin-left:auto"></div></div>
+  <div class="bd grow" id="compare"></div>
+</aside>
+
+<footer class="panel">
+  <div class="bd">
+    <div class="path" id="path"></div>
+    <table id="results"><thead></thead><tbody></tbody></table>
+    <div class="verdict" id="verdict"></div>
+    <div id="notes"></div>
+    <div class="credit">Built by Milena Rakocevic for MIAWS Foundations · solver: <a href="https://github.com/JWock82/Pynite" target="_blank" rel="noopener">PyNite</a> 2.0.2 (MIT, D. Craig Brinck) running in your browser with Pyodide · elastic, unfactored check for comparison, not a design</div>
+  </div>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
