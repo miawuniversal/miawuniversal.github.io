@@ -282,7 +282,8 @@ function renderScene() {
     }
     const secName = r.family === 'beam' ? r.sec.name : `${r.chord.name} / ${r.web.name}`;
     addLabel(`${SHORT[id]} · ${secName}`, new THREE.Vector3(e.x0 - 0.3, 0.1, laneZ(k)), 'lbl' + (id === state.selected ? ' sel' : ''), () => select(id));
-    if (id === state.selected) for (const rx of r.reactions) addLabel(`R ${fmt(rx.R * (state.double ? 2 : 1))} kN`, new THREE.Vector3(rx.x, -r.depth - 1.4, laneZ(k)), 'lbl rxn');
+    // one label per reaction value: a symmetric support repeats the same figure, and the end one sits under the typology labels
+    if (id === state.selected) for (const rx of r.reactions.filter((q, j, a) => !a.slice(j + 1).some(o => Math.abs(o.R - q.R) < 0.5))) addLabel(`R ${fmt(rx.R * (state.double ? 2 : 1))} kN`, new THREE.Vector3(rx.x, -r.depth - 1.4, laneZ(k)), 'lbl rxn');
   });
 }
 function segs(arr, colors, material) {
@@ -490,7 +491,9 @@ function renderCompare() {
   const vals = ids.map(id => m.fn(results[id]));
   const limit = typeof m.limit === 'function' ? m.limit() : m.limit;
   const max = Math.max(...vals, limit || 0) * 1.08;
-  const bestI = m.low ? vals.indexOf(Math.min(...vals)) : -1;
+  // the winner is picked among the options that pass, like the verdict line below: a failing option never wins
+  const okI = ids.map((id, i) => passes(results[id]) ? i : -1).filter(i => i >= 0);
+  const bestI = m.low && okI.length ? okI.reduce((a, b) => vals[b] < vals[a] ? b : a) : -1;
   host.innerHTML = `<div class="cmp">` + ids.map((id, i) => {
     const r = results[id], v = vals[i], col = m.key === 'util' ? toHex(utilColor(r.util)) : laneOf(id);
     const ok = passes(r);
@@ -573,6 +576,9 @@ window.__bench = {
   select, setView, fit, solveAll,
   autosizeAll() { for (const t of M.TYPOLOGIES) if (state.typ[t.id].on) autosize(t.id); buildTypList(); solveAll(); },
   get camera() { return camera; }, get controls() { return controls; },
+  // the winners among the passing options, as the verdict line names them (null when nothing passes)
+  winners() { const v = document.getElementById('verdict'), g = k => { const s = [...v.querySelectorAll('span')].find(e => e.textContent.trim().startsWith(k)); const b = s && s.querySelector('b'); return b ? b.textContent.trim() : null; };
+    return { steel: g('least steel'), cost: g('cheapest'), co2: g('lowest CO'), pill: (v.querySelector('.pill') || {}).textContent || '' }; },
 };
 
 // ---------------- boot ----------------
