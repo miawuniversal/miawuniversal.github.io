@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crown of Thorns · Building Anatomy</title>
+<meta name="claude:search" content="Interactive 3D building anatomy of the Crown of Thorns (La Corona de Espinas), the Spanish Cultural Heritage Institute in Madrid by Fernando Higueras and Antonio Miró. A black-and-white hatched architectural drawing in the manner of a school of architecture, with an animated exploded view, an adjustable section cut, one extracted structural segment showing its crossed beams, a sun study and a narrated tour. White background, line work and hatching; exploded axonometric, Three.js.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@300;400;500;600&display=swap">
+<style>
+:root{--paper:#fff;--ink:#0d0d0d;--mid:#6b6b6b;--soft:#a6a6a6;--hair:#d9d9d9;--sans:Inter,"Helvetica Neue",Arial,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font:400 12.5px/1.5 var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:1px solid var(--ink);outline-offset:3px}
+.cap{font:400 9.5px/1.2 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--mid)}
+.sheet{background:rgba(255,255,255,.68);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:fixed;inset:0;background:#fff}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#stage canvas:active{cursor:grabbing}
+#status{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+#spots{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.spot{position:absolute;left:0;top:0;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:1px solid var(--ink);background:#fff;font:500 9.5px/1 var(--mono);pointer-events:auto;transition:background .15s,color .15s}
+.spot:hover,.spot.on{background:var(--ink);color:#fff}
+</style>
+<div id="stage"><div id="status" class="cap">Drawing</div><div id="spots"></div></div>
+
+<style>
+#title{position:fixed;left:20px;top:16px;padding:12px 14px 12px 12px;max-width:min(380px,calc(100% - 64px));pointer-events:none}
+#title h1{margin:10px 0 8px;font:300 40px/.98 var(--sans);letter-spacing:-.025em}
+#title p{margin:0;color:var(--mid);font-size:12px;max-width:300px}
+#facts{display:flex;gap:0;margin-top:18px;border-top:1px solid var(--ink)}
+#facts div{padding:7px 16px 0 0;margin-right:16px;display:flex;flex-direction:column;gap:2px}
+#facts b{font:400 15px/1.1 var(--mono);letter-spacing:-.02em}
+#views{position:fixed;left:50%;top:30px;transform:translateX(-50%);display:flex;border:1px solid var(--ink)}
+#views button{padding:7px 15px;font:400 10px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;border-left:1px solid var(--ink);transition:background .15s,color .15s}
+#views button:first-child{border-left:0}
+#views button:hover{background:#f0f0f0}
+#views button.on,#views button.on:hover,#views #cmpBtn[aria-pressed=true],#views #cmpBtn[aria-pressed=true]:hover,#views #peelBtn[aria-pressed=true],#views #peelBtn[aria-pressed=true]:hover{background:var(--ink);color:#fff}
+#views button[hidden]{display:none}
+#cmpBtn{border-left:3px double var(--ink)!important}
+@media (max-width:980px){#views{top:auto;bottom:74px;left:auto;right:14px;transform:none}#title h1{font-size:28px}#facts,#title p{display:none}#title{left:16px;top:14px}}
+</style>
+<header id="title" class="sheet">
+  <div class="cap">Building anatomy · Madrid · 1965</div>
+  <h1>Crown of Thorns</h1>
+  <p>La Corona de Espinas — Spanish Cultural Heritage Institute. Fernando Higueras and Antonio Miró.</p>
+  <div id="facts">
+    <div><b>Ø 80 m</b><span class="cap">Diameter</span></div>
+    <div><b>6°</b><span class="cap">Frame</span></div>
+    <div><b>5 + 1</b><span class="cap">Courts · gate</span></div>
+    <div><b>+27.9</b><span class="cap">Thorn tip</span></div>
+  </div>
+</header>
+<nav id="views" class="sheet" aria-label="Views">
+  <button data-v="iso" class="on">Axonometric</button><button data-v="ent">Entrance</button><button data-v="sec">Section</button><button data-v="top">Plan</button><button data-v="mod">Segment</button><button id="cmpBtn" aria-pressed="false">+ Pantheon</button><button id="peelBtn" aria-pressed="false" hidden>Open its shell</button><button id="sysBtn" aria-pressed="false">Systems</button>
+</nav>
+
+<style>
+#ctl{position:fixed;left:32px;bottom:28px;width:min(292px,calc(100% - 64px));max-height:calc(100% - 236px);overflow:auto;padding:0 14px 12px 0;scrollbar-width:none}
+#ctl section{padding:13px 0 11px;border-top:1px solid var(--ink)}
+#ctl section[hidden]{display:none}
+.row{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;min-height:22px}
+.row output{font:400 12px/1 var(--mono);letter-spacing:-.02em}
+.row .rt{display:flex;align-items:center;gap:10px}
+.play{width:22px;height:22px;border:1px solid var(--ink);border-radius:50%;display:grid;place-items:center;transition:background .15s}
+.play::before{content:"";border-left:6px solid var(--ink);border-top:4px solid transparent;border-bottom:4px solid transparent;margin-left:2px}
+.play:hover{background:var(--ink)}.play:hover::before{border-left-color:#fff}
+.play.run::before{border:0;width:6px;height:7px;margin:0;border-left:2px solid var(--ink);border-right:2px solid var(--ink)}
+.play.run:hover::before{border-color:#fff}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:none;margin:0;cursor:ew-resize}
+input[type=range]::-webkit-slider-runnable-track{height:9px;background:linear-gradient(var(--ink),var(--ink)) 0 50%/100% 1px no-repeat,repeating-linear-gradient(90deg,var(--ink) 0 1px,transparent 1px 10%) 0 0/calc(100% - 1px) 100%}
+input[type=range]::-moz-range-track{height:9px;background:linear-gradient(var(--ink),var(--ink)) 0 50%/100% 1px no-repeat}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:3px;height:19px;background:var(--ink);margin-top:-5px;border-radius:0}
+input[type=range]::-moz-range-thumb{width:3px;height:19px;background:var(--ink);border:0;border-radius:0}
+input[type=range]:disabled{opacity:.25}
+#layers{display:grid;margin-top:8px}
+#layers button{display:grid;grid-template-columns:22px 1fr 12px;gap:10px;align-items:center;text-align:left;padding:5px 0;font-size:12px}
+#layers i{height:12px;border:1px solid var(--ink)}
+#layers u{width:10px;height:10px;border:1px solid var(--ink);background:var(--ink);transition:background .15s}
+#layers button[aria-pressed=false]{color:var(--soft)}
+#layers button[aria-pressed=false] u{background:#fff}
+.h0{background:repeating-linear-gradient(45deg,#fff 0 2px,var(--ink) 2px 3px)}
+.h1{background:var(--ink)}
+.h2{background:#fff}
+.h3{background:repeating-linear-gradient(45deg,transparent 0 2px,var(--ink) 2px 3px),repeating-linear-gradient(-45deg,#fff 0 2px,var(--ink) 2px 3px)}
+.seg{display:flex;margin-top:9px;border:1px solid var(--ink)}
+.seg button{flex:1;padding:6px 4px;font:400 9.5px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;border-left:1px solid var(--ink);white-space:nowrap;transition:background .15s,color .15s}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+#sunread{color:var(--mid);font-size:11px;margin-top:8px;min-height:2.9em}
+#fold{display:none}
+@media (max-width:980px){
+  #ctl{left:14px;bottom:74px;max-height:46%;width:min(280px,calc(100% - 28px));padding:0 12px 8px;border:1px solid var(--ink)}
+  #fold{display:block;width:100%;padding:9px 0;text-align:left}
+  #ctl.shut section{display:none}
+  #ctl section:first-of-type{border-top:1px solid var(--ink)}
+}
+</style>
+<aside id="ctl" class="sheet" aria-label="Controls">
+  <button id="fold" class="cap" aria-expanded="true">Controls −</button>
+  <section>
+    <div class="row"><span class="cap">Exploded view</span><span class="rt"><output id="exOut">0%</output><button class="play" id="exPlay" aria-label="Play exploded view"></button></span></div>
+    <input id="ex" type="range" min="0" max="100" value="0" aria-label="Exploded view">
+    <div id="layers"></div>
+  </section>
+  <section>
+    <div class="row"><span class="cap">Section cut</span><output id="cutOut">0°</output></div>
+    <input id="cut" type="range" min="0" max="180" step="2" value="0" aria-label="Section cut angle">
+    <div class="seg" id="modeSeg"><button data-m="0" aria-pressed="true">Whole building</button><button data-m="1" aria-pressed="false">Extract one segment</button></div>
+  </section>
+  <section id="ovSec" hidden>
+    <div class="row"><span class="cap">Overlay Pantheon on Crown</span><span class="rt"><output id="ovOut">0%</output><button class="play" id="ovPlay" aria-label="Play overlay"></button></span></div>
+    <input id="ov" type="range" min="0" max="100" value="0" aria-label="Overlay the Pantheon on the Crown of Thorns">
+  </section>
+  <section>
+    <div class="row"><span class="cap">Solar time</span><output id="tOut">10:00</output></div>
+    <input id="tod" type="range" min="5" max="21" step="0.25" value="10" aria-label="Solar time">
+    <div class="seg" id="season"><button data-d="-23.44" aria-pressed="false">Winter</button><button data-d="0" aria-pressed="true">Equinox</button><button data-d="23.44" aria-pressed="false">Summer</button></div>
+    <div id="sunread"></div>
+  </section>
+  <section>
+    <div class="seg" id="tog" style="margin-top:0"><button data-k="xray" aria-pressed="false">Open roof</button><button data-k="beams" aria-pressed="true">Sun rays</button><button data-k="spots" aria-pressed="true">Notes</button></div>
+  </section>
+</aside>
+
+<style>
+#story{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);width:min(560px,calc(100% - 28px));display:grid;grid-template-columns:auto 1fr;gap:0 16px;align-items:center;padding:10px 16px 10px 10px;border:1px solid var(--ink)}
+#stPlay{width:38px;height:38px;border-radius:50%;background:var(--ink);display:grid;place-items:center}
+#stPlay::before{content:"";border-left:11px solid #fff;border-top:7px solid transparent;border-bottom:7px solid transparent;margin-left:3px}
+#stPlay.run::before{border:0;width:10px;height:12px;margin:0;border-left:3px solid #fff;border-right:3px solid #fff}
+#stHead{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+#stTitle{font:500 13px/1.25 var(--sans)}
+#stRight{display:flex;align-items:center;gap:12px;white-space:nowrap}
+#spd{display:flex;border:1px solid var(--ink)}
+#spd button{padding:3px 7px;font:400 9.5px/1 var(--mono);border-left:1px solid var(--ink);transition:background .15s,color .15s}
+#spd button:first-child{border-left:0}
+#spd button[aria-pressed=true]{background:var(--ink);color:#fff}
+#stText{color:var(--mid);font-size:11.5px;line-height:1.4;margin-top:2px;min-height:2.8em}
+#stBar{grid-column:1/-1;height:1px;background:var(--hair);margin-top:9px;position:relative}
+#stBar i{position:absolute;left:0;top:-1px;height:3px;width:0;background:var(--ink)}
+@media (max-width:980px){#story{bottom:12px}}
+</style>
+<div id="story" class="sheet">
+  <button id="stPlay" aria-label="Play the project"></button>
+  <div><div id="stHead"><span id="stTitle">Play the project</span><span id="stRight"><span class="cap" id="stCount">9 scenes · 80 s</span><span id="spd" role="group" aria-label="Playback speed"><button data-s="0.5">½×</button><button data-s="1" aria-pressed="true">1×</button><button data-s="2">2×</button><button data-s="4">4×</button></span></span></div>
+  <div id="stText">An animated walk through the building: the wheel, the gate, the plan, the section, the four layers, one segment and the crown, then the Pantheon beside it, cut at the same angle and laid over it.</div></div>
+  <div id="stBar"><i></i></div>
+</div>
+
+<style>
+#info{position:fixed;right:32px;top:28px;width:min(310px,calc(100% - 64px));max-height:calc(100% - 150px);overflow:auto;padding:14px 16px 12px;border:1px solid var(--ink)}
+#info[hidden]{display:none}
+#info h2{margin:8px 0 8px;font:300 24px/1.05 var(--sans);letter-spacing:-.02em}
+#info p{margin:0 0 12px;font-size:12.5px;color:#2b2b2b}
+#info dl{margin:0 0 12px;display:grid;grid-template-columns:auto 1fr;gap:0 14px;font:400 11px/1.4 var(--mono);letter-spacing:-.01em}
+#info dt,#info dd{margin:0;padding:5px 0;border-top:1px solid var(--hair)}
+#info dt{color:var(--mid)}
+#info nav{display:flex;gap:16px;border-top:1px solid var(--ink);padding-top:9px}
+#info nav button{font:400 9.5px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase}
+#info nav button:hover{text-decoration:underline}
+#info nav button:last-child{margin-left:auto}
+@media (max-width:980px){#info{right:14px;top:60px;max-height:42%;z-index:3}}
+</style>
+<article id="info" class="sheet" hidden aria-live="polite">
+  <div class="cap" id="iTag"></div><h2 id="iTitle"></h2><p id="iText"></p><dl id="iData"></dl>
+  <nav><button id="iPrev">← Prev</button><button id="iNext">Next →</button><button id="iClose">Close</button></nav>
+</article>
+
+<style>
+#cmp{position:fixed;right:32px;bottom:28px;width:min(350px,calc(100% - 64px));padding:12px 14px 10px;border:1px solid var(--ink)}
+#cmp[hidden]{display:none}
+#cmp table{width:100%;border-collapse:collapse;font:400 10.5px/1.35 var(--mono);letter-spacing:-.01em;margin-top:8px}
+#cmp th{text-align:left;font-weight:500;padding:5px 8px 5px 0;border-bottom:1px solid var(--ink)}
+#cmp td{padding:5px 8px 5px 0;border-top:1px solid var(--hair);vertical-align:top}
+#cmp td:first-child{color:var(--mid)}
+#cmp p{margin:8px 0 0;color:var(--mid);font-size:10.5px}
+@media (max-width:980px){#cmp{right:14px;bottom:130px;max-height:38%;overflow:auto}}
+</style>
+<aside id="cmp" class="sheet" hidden aria-label="Comparison with the Pantheon">
+  <div class="cap">Same scale · two concrete rotundas</div>
+  <table>
+    <tr><th></th><th>Crown of Thorns</th><th>Pantheon</th></tr>
+    <tr><td>Built</td><td>project 1965</td><td>c. 113–125 AD</td></tr>
+    <tr><td>Circle</td><td>Ø 80 m ring</td><td>Ø 43.2 m interior</td></tr>
+    <tr><td>Height</td><td>27.9 m to thorn tip</td><td>43.2 m to oculus</td></tr>
+    <tr><td>Centre</td><td>void r ≈ 9 m, glass dome</td><td>open oculus Ø 8.8 m</td></tr>
+    <tr><td>Roof</td><td>57 rooflight shafts</td><td>dome, 5 × 28 coffers</td></tr>
+    <tr><td>Concrete</td><td>reinforced twin frames</td><td>unreinforced mass</td></tr>
+    <tr><td>Entrance</td><td>stair through the ring</td><td>16 columns, shafts 11.8 m</td></tr>
+  </table>
+  <p>The Pantheon explodes with the same slider, and the section cut opens the same wedge in it, at the same angle, from its own centre. “Open its shell” hides whichever half faces you, so the coffers and interior stay in view as you orbit; its notes are numbered 15–22. Wall thickness, chambers, foundations and cornice levels follow general accounts of the building, not a survey.</p>
+</aside>
+<style>
+#views #sysBtn[aria-pressed=true]{background:var(--ink);color:#fff}
+#lead{position:fixed;inset:0;pointer-events:none;z-index:1}
+#lead svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#lead circle{fill:var(--ink)}#lead path{stroke:var(--ink);stroke-width:1;fill:none}
+#lead div{position:absolute;transform:translateY(-50%);white-space:nowrap;transition:opacity .25s;font:500 13px/1.25 var(--sans);background:rgba(255,255,255,.9);padding:3px 6px 4px}
+#lead div i{display:inline-block;width:11px;height:11px;margin-right:8px;vertical-align:-1px}
+#lead div b{font:400 10px/1 var(--mono);letter-spacing:.12em;margin-right:8px}
+#lead div span{display:block;margin-top:3px;font:400 9.5px/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mid)}
+#lead div.off{opacity:.18}
+#lead:not(.sys) div i{display:none}
+</style>
+<div id="lead" aria-hidden="true"><svg></svg></div>
+<script>var MIAWS_MOVIL=Math.min(window.innerWidth,window.innerHeight)<760||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const $ = s => document.querySelector(s);
+const stage = $('#stage'), statusEl = $('#status');
+const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+try { init(); } catch (e) { console.error(e); statusEl.textContent = 'WebGL could not start in this browser'; }
+
+function init(){
+const V = THREE.Vector3, D = Math.PI/180, UP = new V(0,1,0), lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
+const P = (r,a,y=0) => new V(r*Math.cos(a*D), y, -r*Math.sin(a*D));       // degrees CCW, plan north (90°) = −Z
+
+/* dimensions read off the published plans and sections (m; R = 40 at the balcony edge) */
+const R = {aud:8.5, c:9.2, i:14.2, p:24.5, m:25.8, lat:29, g:34, f:35.6, b:40, tip:40.8, eo:36.4, ei:25.1, so:32.4, si:29.1, mid:30.75};
+const F1=6.3, F2=10, F3=13.8, F4=17.5, HALL=2.6, GAL=.9, BAS=-1.4, RIDGE=21.8, APEX=27.9;
+const FL = [F1,F2,F3], PATIOS = [30,90,150,210,330], WEDGES = [0,60,120,180,240,300];
+const E0 = 258, E1 = 282, A0 = E1, A1 = E0+360;
+const AXES = [], BAYS = [];
+for(let k=0;k<60;k++){ const a=k*6; if(!(a>E0 && a<E1)) AXES.push(a); if(!(a>=E0 && a<E1)) BAYS.push(a); }
+const RING12 = Array.from({length:30},(_,k)=>k*12);
+const MOD = [306,318];                                                     // the segment that can be extracted
+
+/* ---------- scene ---------- */
+const renderer = new THREE.WebGLRenderer({antialias:!MIAWS_MOVIL});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setClearColor(0xffffff);
+renderer.shadowMap.enabled=!MIAWS_MOVIL; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+renderer.toneMapping = THREE.NoToneMapping; renderer.localClippingEnabled = true;
+stage.insertBefore(renderer.domElement, stage.firstChild);
+const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xffffff, 330, 900);
+const camera = new THREE.PerspectiveCamera(30, 1, 1, 1600);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = !reduce; controls.dampingFactor = .07; controls.minDistance = 10; controls.maxDistance = 520; controls.maxPolarAngle = Math.PI*.95;
+const hemi = new THREE.HemisphereLight(0xffffff, 0xd0d0d0, 1.9); scene.add(hemi);
+const sunL = new THREE.DirectionalLight(0xffffff, 2.4); sunL.castShadow = true; sunL.shadow.mapSize.set(4096,4096);
+Object.assign(sunL.shadow.camera,{left:-82,right:82,top:82,bottom:-82,near:1,far:480}); sunL.shadow.bias = -0.0008; sunL.shadow.normalBias = .16; scene.add(sunL, sunL.target);
+
+/* ---------- drawn materials: white surfaces, shade rendered as screen-space hatching, cut solids filled black ---------- */
+const cut = [new THREE.Plane(new V(1,0,0),1e6), new THREE.Plane(new V(1,0,0),1e6)];
+const clip = {clippingPlanes:cut, clipIntersection:true, clipShadows:true, side:THREE.DoubleSide};
+const PR = {value:renderer.getPixelRatio()}, clipMats = [];
+function ink(c,{min=0,open=false,own=false,...o}={}){
+  const m = new THREE.MeshLambertMaterial({color:c, ...clip, ...o}); m.side = open?THREE.DoubleSide:THREE.FrontSide; m.shadowSide = open?THREE.DoubleSide:THREE.BackSide; m.userData.open = open;
+  m.onBeforeCompile = sh => { sh.uniforms.uMin={value:min}; sh.uniforms.uPR=PR;
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {','uniform float uMin; uniform float uPR;\nvoid main() {').replace('#include <dithering_fragment>',`#include <dithering_fragment>
+    { float l = pow(clamp(dot(gl_FragColor.rgb, vec3(.299,.587,.114)),0.,1.), 2.2);
+      float s = clamp(max(1.0-l, uMin), 0., 1.);
+      vec2 fc = gl_FragCoord.xy / uPR;
+      float d1 = abs(fract((fc.x+fc.y)/4.0)-.5)*2., d2 = abs(fract((fc.x-fc.y)/4.0)-.5)*2.;
+      float w1 = clamp((s-.25)*.42, 0., .2), w2 = clamp((s-.66)*.8, 0., .17);
+      float k = max(w1>0. ? 1.-smoothstep(w1, w1+.26, d1) : 0., w2>0. ? 1.-smoothstep(w2, w2+.26, d2) : 0.);
+      vec3 c = mix(vec3(1.0 - .08*smoothstep(.15,.85,s)), vec3(.1), k*.9);
+      gl_FragColor.rgb = c; }`); };
+  m.customProgramCacheKey = () => 'ink'+open; if(!own) clipMats.push(m); return m;
+}
+const backOf = (planes,inter,c=0x0d0d0d) => new THREE.MeshBasicMaterial({color:c, side:THREE.BackSide, polygonOffset:true, polygonOffsetFactor:-.6, polygonOffsetUnits:-2, clippingPlanes:planes, clipIntersection:inter, fog:false});
+const backMain = backOf(cut,true); clipMats.push(backMain);
+const M = {
+  conc: ink(0xf4f4f4), concD: ink(0xe2e2e2), slab: ink(0xffffff), found: ink(0xd6d6d6,{min:.2}),
+  earth: ink(0xcfcfcf,{min:.5}), court: ink(0xf0f0f0,{min:.3}), terrain: ink(0xffffff),
+  steel: ink(0xbdbdbd,{min:.3}), wood: ink(0xe6e6e6),
+  slate: ink(0x9a9a9a,{min:.7,open:true,transparent:true}), zinc: ink(0xededed,{open:true,transparent:true}),
+  shell: ink(0xf4f4f4,{open:true}), wall: ink(0xe2e2e2,{open:true}), thorn: ink(0xffffff,{open:true}),
+  glass: new THREE.MeshBasicMaterial({color:0x8f979c, transparent:true, opacity:.13, depthWrite:false, ...clip}),
+};
+clipMats.push(M.glass);
+['steel','wood'].forEach(k=>M[k].userData.noEdge=true);
+const edgeMat = new THREE.LineBasicMaterial({color:0x0d0d0d, transparent:true, opacity:.42, clippingPlanes:cut, clipIntersection:true});
+const fineMat = new THREE.LineBasicMaterial({color:0x0d0d0d, transparent:true, opacity:.28, clippingPlanes:cut, clipIntersection:true});
+clipMats.push(edgeMat, fineMat);
+const pcuts = [new THREE.Plane(new V(-1,0,0),1e6), new THREE.Plane(new V(-1,0,0),1e6)], pclip = {own:true, clippingPlanes:pcuts, clipIntersection:true};
+let panX = -112; const PX = -112, backPan = backOf(pcuts,true);
+const pmat = (c,back,o={}) => { const m=ink(c,{...pclip,...o}); if(back!==null) m.userData.back=backOf(pcuts,true,back); return m; };
+/* poché tone follows the weight of the concrete: darkest in the foundations, lightest round the oculus */
+const PM = {found:pmat(0xd0d0d0,0x0a0a0a,{min:.45}), wall1:pmat(0xf4f4f4,0x1a1a1a), wall2:pmat(0xf4f4f4,0x303030), domeA:pmat(0xf4f4f4,0x484848), domeB:pmat(0xf4f4f4,0x6a6a6a), domeC:pmat(0xf4f4f4,0x8e8e8e),
+  stone:pmat(0xf4f4f4,0x141414), dark:pmat(0xe0e0e0,0x141414), timber:pmat(0xe6e6e6,0x141414,{min:.3}), ground:pmat(0xffffff,0xa8a8a8), floor:pmat(0xffffff,0x555555), bronze:pmat(0xb0b0b0,0x0a0a0a,{min:.55}),
+  open:pmat(0xf4f4f4,null,{open:true}), tile:pmat(0xb8b8b8,null,{open:true,min:.55,transparent:true})};
+const pEdge = new THREE.LineBasicMaterial({color:0x0d0d0d, transparent:true, opacity:.5, clippingPlanes:pcuts, clipIntersection:true});
+const pFine = new THREE.LineBasicMaterial({color:0x0d0d0d, transparent:true, opacity:.28, clippingPlanes:pcuts, clipIntersection:true});
+const bp = o => new THREE.LineBasicMaterial({color:0x0d0d0d, transparent:true, opacity:o});
+
+/* ---------- builders ---------- */
+const layers = [0,1,2,3,4,5,6,7].map(()=>{ const g=new THREE.Group(); scene.add(g); return g; });
+const pan = new THREE.Group(); scene.add(pan); for(let i=4;i<8;i++) pan.add(layers[i]);
+function add(layer, geo, mat, edges=true){
+  const m = new THREE.Mesh(geo, mat), clear = mat===M.glass; m.castShadow = !clear && mat!==M.thorn; m.receiveShadow = !clear;
+  if(!clear){ const pn=layer>=4, open=mat.userData.open; m.layers.enable(open ? (pn?6:5) : (pn?2:1));
+    if(!open){ const bm=new THREE.Mesh(geo, mat.userData.back || (pn?backPan:backMain)); bm.layers.enable(pn?7:4); m.add(bm); } }
+  if(edges && !clear) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo,24), layer>=4?pEdge:edgeMat));
+  layers[layer].add(m); return m;
+}
+function secPath(C,r1,r2,a,b){ const s=new C(); a*=D; b*=D;
+  if(r1<=0){ s.moveTo(0,0); s.absarc(0,0,r2,a,b,false); s.closePath(); } else { s.absarc(0,0,r2,a,b,false); s.absarc(0,0,r1,b,a,true); s.closePath(); } return s; }
+function ext(shape,y,h,n){ const g=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false,curveSegments:n}); g.rotateX(-Math.PI/2); g.translate(0,y,0); return g; }
+const sec = (r1,r2,a,b,y,h,holes=[]) => { const s=secPath(THREE.Shape,r1,r2,a,b); holes.forEach(q=>s.holes.push(secPath(THREE.Path,...q))); return ext(s,y,h,Math.max(3,Math.round((b-a)/6))); };
+function ring(r1,r2,y,h,star){ const s=new THREE.Shape(); s.absarc(0,0,r2,0,Math.PI*2,false);
+  if(star){ const q=new THREE.Path(); for(let k=0;k<60;k++){ const r=k%2?star[1]:star[0], a=k*6*D; q[k?'lineTo':'moveTo'](r*Math.cos(a), r*Math.sin(a)); } q.closePath(); s.holes.push(q); }
+  else if(r1>0){ const q=new THREE.Path(); q.absarc(0,0,r1,0,Math.PI*2,true); s.holes.push(q); } return ext(s,y,h,48); }
+const buckets = [];
+function inst(layer,mat,m){ let b=buckets.find(b=>b.layer===layer&&b.mat===mat); if(!b){ b={layer,mat,list:[]}; buckets.push(b); } b.list.push(m); }
+function beam(layer,mat,p1,p2,dp,w,off=0){
+  const x=p2.clone().sub(p1), L=x.length(); x.normalize(); const z=new V().crossVectors(x,UP); if(z.lengthSq()<1e-6) z.set(0,0,1); z.normalize();
+  const y=new V().crossVectors(z,x), c=p1.clone().add(p2).multiplyScalar(.5).addScaledVector(z,off);
+  inst(layer,mat,new THREE.Matrix4().makeBasis(x,y,z).setPosition(c).scale(new V(L,dp,w)));
+}
+function col(layer,mat,r,a,y1,y2,sr,st,off=0){ const u=P(1,a), t=new V().crossVectors(u,UP), c=P(r,a,(y1+y2)/2).addScaledVector(t,off);
+  inst(layer,mat,new THREE.Matrix4().makeBasis(u,UP,t).setPosition(c).scale(new V(sr,y2-y1,st))); }
+const rb = (layer,mat,a,r1,y1,r2,y2,dp,w,off=0) => beam(layer,mat,P(r1,a,y1),P(r2,a,y2),dp,w,off);
+const twin = f => { f(.2); f(-.2); };
+const soups = [];
+function tri(layer,mat,...p){ let s=soups.find(s=>s.layer===layer&&s.mat===mat); if(!s){ s={layer,mat,v:[]}; soups.push(s); } p.forEach(q=>s.v.push(q.x,q.y,q.z)); }
+const quad = (layer,mat,a,b,c,d) => { tri(layer,mat,a,b,c); tri(layer,mat,a,c,d); };
+const lines = Array.from({length:8},()=>[]), fines = Array.from({length:8},()=>[]);
+const seg = (layer,a,b) => lines[layer].push(a.x,a.y,a.z,b.x,b.y,b.z);
+const fin = (layer,a,b) => fines[layer].push(a.x,a.y,a.z,b.x,b.y,b.z);
+const arc = (f,layer,r,y,a,b,st=2) => { for(let x=a;x<b-1e-6;x+=st) f(layer,P(r,x,y),P(r,Math.min(b,x+st),y)); };
+function rail(layer,r,y,a,b){ arc(fin,layer,r,y+1.05,a,b); arc(fin,layer,r,y+.55,a,b); for(let x=a;x<=b+1e-6;x+=1.5) fin(layer,P(r,x,y),P(r,x,y+1.05)); }
+
+/* ================= LAYER 1 · ground works: foundations, basement, auditorium ================= */
+add(0, ring(0,R.p+.2,BAS-.5,.5), M.found);
+add(0, sec(R.p+.2,R.g+.2,A0,A1,BAS-.5,GAL-BAS+.5), M.found);
+add(0, sec(R.p+.2,R.g+.2,E0,E1,BAS-.5,-BAS+.5), M.earth);
+add(0, ring(R.g+.2,62,-2,2), M.terrain);
+PATIOS.forEach(c=>{ add(0, sec(R.i,R.p,c-12,c+12,BAS,HALL-BAS-.3), M.earth); add(0, sec(R.i+.25,R.p-.25,c-11.3,c+11.3,HALL-.42,.24), M.court); });
+add(0, ring(R.aud,R.c,BAS,3.2-BAS), M.conc);
+[[6.6,1.5],[4.9,1.0],[3.2,.5]].forEach(([r,h])=>add(0, sec(r,r+1.7,-60,240,BAS,h), M.found));
+{ // ribbed concrete dome with an oculus and a drum, as in the photograph of the circular room
+  const Rs=12.3, th=43.7*D, f0=Math.asin(1.9/Rs), yc=6.6-Rs, g=new THREE.SphereGeometry(Rs,60,10,0,Math.PI*2,f0,th-f0); g.translate(0,yc,0); add(0,g,M.shell,false);
+  const pt=(f,a,e=.16)=>P((Rs+e)*Math.sin(f),a,yc+(Rs+e)*Math.cos(f));
+  RING12.forEach(a=>{ for(let i=0;i<4;i++) beam(0,M.conc,pt(lerp(f0,th,i/4),a),pt(lerp(f0,th,(i+1)/4),a),.34,.24); });
+  add(0, ring(1.55,2.25,6.3,.42), M.concD); add(0, ring(1.9,2.6,6.02,.3), M.concD);
+  const d=new THREE.CylinderGeometry(1.75,1.75,1.5,30,1,true); d.translate(0,7.45,0); add(0,d,M.shell);
+  add(0, ring(0,2.0,8.12,.26), M.concD);
+}
+WEDGES.forEach(w=>{ for(let d=-15;d<=15;d+=3) if(Math.abs(d)>1) rb(0,M.steel,w+d,15.6,-.1,23.6,-.1,2.6,.5); });
+AXES.forEach(a=>rb(0,M.found,a,R.p+.4,GAL-.02,R.g,GAL-.02,.24,.5));
+{ const st=(r1,r2,y1,y2,n)=>{ for(let i=0;i<n;i++) add(0, sec(r1+(r2-r1)*(i+1)/n,r1+(r2-r1)*i/n,E0+.7,E1-.7,.001,y1+(y2-y1)*(i+1)/n), M.concD); };
+  st(37.2,27.4,0,2.7,14); add(0, sec(23.2,27.4,E0+.7,E1-.7,.001,2.7), M.concD); st(23.2,R.i+.4,2.7,F1-.01,18); }
+
+/* ================= LAYER 2 · radial concrete frames ================= */
+AXES.forEach(a=>{
+  const even = a%12===0;
+  col(1,M.conc,R.g,a,GAL,F1-.9,.7,.52);
+  rb(1,M.conc,a,R.g-1,F1-1.16,R.g+1.5,F1-1.16,.52,.6);
+  twin(o=>col(1,M.conc,R.f,a,F1-.2,F4-.2,.36,.24,o));
+  twin(o=>col(1,M.conc,R.m,a,BAS,F4-.86,.4,.24,o));
+  FL.forEach(F=>{
+    twin(o=>rb(1,M.conc,a,even?R.p:R.m,F-.55,R.tip,F-.55,.7,.2,o));          // twin beam out into the cantilever
+    col(1,M.concD,40.42,a,F-.96,F+.92,1.0,.72);                              // upturned bracket head
+    rb(1,M.concD,a,37.2,F-1.02,39.95,F-1.02,.26,.5);                         // haunch under the head
+  });
+  twin(o=>rb(1,M.conc,a,22.7,F4-.53,36.85,F4-.53,.66,.2,o));
+  twin(o=>rb(1,M.conc,a,R.eo,F4-.05,R.so,RIDGE-.05,.46,.2,o));               // 45° rafters
+  twin(o=>rb(1,M.conc,a,R.ei,F4-.05,R.si,RIDGE-.05,.46,.2,o));
+  twin(o=>{ col(1,M.conc,R.so-.02,a,RIDGE-.3,25.3,.3,.2,o); col(1,M.conc,R.si+.02,a,RIDGE-.3,25.3,.3,.2,o); });
+  twin(o=>rb(1,M.conc,a,R.si,RIDGE-.2,R.so,RIDGE-.2,.3,.16,o));              // tie across the shaft
+  rb(1,M.concD,a,39.7,F3+.15,36.55,F4-.15,.4,.26);                           // raking fin, balcony to eaves
+  rb(1,M.concD,a,22.9,F4+.12,27.6,20.35,.3,.24);
+  fin(1,P(39.6,a,F3+.55).add(P(.22,a-90)),P(36.7,a,F4+.1).add(P(.22,a-90)));  // downpipe on the fin
+});
+const lattice = (a,b,r1,r2,y,dp) => { beam(1,M.conc,P(r1,a,y),P(r2,b,y),dp,.16); beam(1,M.conc,P(r1,b,y),P(r2,a,y),dp,.16);
+  const rc=(r1+r2)/2, am=(a+b)/2; beam(1,M.concD,P(rc-.3,am,y-.02),P(rc+.3,am,y-.02),dp+.08,.6); };
+for(let k=0;k<60;k++){ const a=k*6, open = a>=E0 && a<E1;
+  FL.forEach(F=>{ if(!open || F>F1) lattice(a,a+6,R.p+.1,R.lat,F-.45,.5); if(!open) lattice(a,a+6,R.f+.3,39.7,F-.43,.46); }); }
+PATIOS.forEach(c=>[-12,12].forEach(d=>col(1,M.conc,(R.i+R.p)/2,c+d,BAS,F3-.1,R.p-R.i-.3,.32)));
+[E0,E1].forEach(a=>col(1,M.conc,(R.i+R.f)/2+.1,a,.02,F4-.3,R.f-R.i,.44));
+WEDGES.forEach(w=>[HALL,...FL].forEach(F=>[-1,1].forEach(s=>{
+  beam(1,M.conc,P(R.p,w+6*s,F-.48),P(17.6,w,F-.48),.56,.2); beam(1,M.conc,P(17.6,w,F-.48),P(R.i,w+6*s,F-.48),.56,.2); })));
+RING12.forEach(a=>{
+  col(1,M.conc,R.i,a,BAS,F3-.3,.44,.32); col(1,M.conc,R.c+.35,a,BAS,F3-.3,.44,.32);
+  [HALL,...FL].forEach(F=>{ const y=F-.46; rb(1,M.conc,a,R.c,y,R.i,y,.52,.18);
+    beam(1,M.conc,P(R.i,a,y+.03),P(R.c,a+12,y+.03),.46,.15); beam(1,M.conc,P(R.i,a,y+.03),P(R.c,a-12,y+.03),.46,.15); });
+  FL.forEach(F=>{                                                           // toothed corbels round the central void
+    twin(o=>rb(1,M.conc,a,7.9,F-.44,9.4,F-.44,.48,.16,o));
+    beam(1,M.concD,P(7.95,a,F-.4),P(8.95,a+6,F-.4),.4,.14); beam(1,M.concD,P(8.95,a+6,F-.4),P(7.95,a+12,F-.4),.4,.14); });
+});
+FL.forEach(F=>{ [R.c,R.i].forEach(r=>add(1, ring(r-.2,r+.2,F-.82,.62), M.conc)); [R.m,R.f].forEach(r=>add(1, sec(r-.21,r+.21,A0,A1,F-.84,.64), M.conc)); });
+[R.eo,R.ei].forEach(r=>add(1, sec(r-.25,r+.25,A0,A1,F4-.62,.5), M.conc));
+[0,180].forEach(a=>{ col(1,M.concD,32.3,a,GAL+.01,F4+1.2,3.1,3.6);
+  [-13.5,13.5].forEach(d=>{ const p=P(31.3,a+d), c=add(1,new THREE.CylinderGeometry(2.3,2.3,F4-F1-.4,28),M.concD); c.position.set(p.x,(F1+F4)/2-.2,p.z); }); });
+
+/* ================= LAYER 3 · floor slabs ================= */
+const T=.2;
+const slabs=(y,ro)=>{ WEDGES.forEach(w=>add(2, sec(R.i,ro,w-18,w+18,y-T,T), M.slab)); if(ro>R.p+1) PATIOS.forEach(c=>add(2, sec(R.p,ro,c-12,c+12,y-T,T), M.slab)); };
+add(2, ring(R.c,R.i,HALL-T,T), M.slab); slabs(HALL,R.p+.2);
+FL.forEach(F=>{
+  add(2, ring(0,R.i,F-T,T,[7.95,8.95]), M.slab);                             // star-cut edge over the corbels
+  slabs(F,R.b-.06);
+  if(F>F1) add(2, sec(R.p,R.lat,E0,E1,F-T,T), M.slab);
+  const top = F===F3 ? F4-.84 : F+3.7-.84;
+  add(2, sec(R.f-.03,R.f+.03,A0,A1,F,top-F), M.glass);
+  BAYS.forEach(a=>{                                                          // planter troughs between the bracket heads
+    const y=F+.02, A=a+.95, B=a+5.05;
+    beam(2,M.concD,P(39.86,A,y+.4),P(39.86,B,y+.4),.8,.1); beam(2,M.concD,P(39.16,A,y+.4),P(39.16,B,y+.4),.8,.1);
+    beam(2,M.concD,P(39.51,A,y+.1),P(39.51,B,y+.1),.2,.6); beam(2,M.earth,P(39.51,A,y+.5),P(39.51,B,y+.5),.3,.58);
+    [1.5,3,4.5].forEach(d=>fin(2,P(R.f+.05,a+d,F),P(R.f+.05,a+d,top)));       // mullions, sill and shutter box
+    [1.0,top-F-.5].forEach(h=>fin(2,P(R.f+.05,a+.4,F+h),P(R.f+.05,a+5.6,F+h)));
+  });
+});
+add(2, sec(22.6,36.95,A0,A1,F4-T,T), M.slab);
+rail(2,36.85,F4,A0,A1); rail(2,22.72,F4,A0,A1);
+add(2, sec(R.g-.03,R.g+.03,A0,A1,GAL,F1-GAL-1.0), M.glass);
+add(2, sec(R.ei-.03,R.ei+.03,A0,A1,F3,F4-F3-.9), M.glass);
+BAYS.forEach((a,i)=>{
+  [2,4].forEach(d=>fin(2,P(R.g+.05,a+d,GAL),P(R.g+.05,a+d,F1-1))); fin(2,P(R.ei-.05,a+3,F3),P(R.ei-.05,a+3,F4-.9));
+  if(i%2===0) rb(2,M.wood,a+3,30.2,F1+.46,34.2,F1+.46,.9,1.3);
+  [1.6,4.4].forEach(d=>rb(2,M.wood,a+d,30,F2+1.11,34.6,F2+1.11,2.2,.4));
+  if(i%3===0) rb(2,M.wood,a+3,28.2,F4+.41,33.4,F4+.41,.8,1.5);
+});
+[0,180].forEach(a=>[[HALL,F1],[F1,F2],[F2,F3]].forEach(([y1,y2],i)=>rb(2,M.concD,a,i%2?16:23.4,y1,i%2?23.4:16,y2-.03,.3,3.4)));
+WEDGES.forEach(w=>{ const y=F3+.012;                                         // terrace paving joints
+  for(let d=-18;d<=18;d+=6) fin(2,P(R.i+.3,w+d,y),P(R.ei-.4,w+d,y)); [17.5,21.2].forEach(r=>arc(fin,2,r,y,w-18,w+18)); });
+arc(fin,2,11.7,F3+.012,0,360);
+
+/* ================= LAYER 4 · the crown ================= */
+const So = t => [R.eo-4*t, F4+4.3*t], Si = t => [R.ei+4*t, F4+4.3*t];
+BAYS.forEach(a=>{ const b=a+6;
+  [So,Si].forEach(S=>{
+    const [r0,y0]=S(0),[r4,y4]=S(1), e=S===So?.1:-.1, pt=(t,x)=>{ const [r,y]=S(t); return P(r+e,x,y+.1); };
+    quad(3,M.slate,P(r0,a,y0),P(r0,b,y0),P(r4,b,y4),P(r4,a,y4));
+    const h=[pt(.58,a+.9),pt(.58,b-.9),pt(.82,b-.9),pt(.95,b-2.1),pt(.95,a+2.1),pt(.82,a+.9)];        // arched hexagonal rooflight
+    for(let i=1;i<5;i++) tri(3,M.thorn,h[0],h[i],h[i+1]); h.forEach((p,i)=>seg(3,p,h[(i+1)%6])); fin(3,h[5],h[2]);
+  });
+  const m=a+3; tri(3,M.zinc,P(R.so,a,RIDGE),P(R.so,b,RIDGE),P(R.mid,m,RIDGE)); tri(3,M.zinc,P(R.si,a,RIDGE),P(R.si,b,RIDGE),P(R.mid,m,RIDGE));
+});
+[E0,E1].forEach(a=>quad(3,M.wall,P(R.eo,a,F4),P(R.so,a,RIDGE),P(R.si,a,RIDGE),P(R.ei,a,F4)));
+const thorns = AXES.map(a=>{                                                 // rhombic shaft and pyramid over every frame
+  const c=[P(R.so,a),P(R.mid,a+3),P(R.si,a),P(R.mid,a-3)], h=[24.8,23,24.8,23], ap=P(R.mid,a,APEX);
+  const lo=c.map(p=>p.clone().setY(RIDGE)), hi=c.map((p,i)=>p.clone().setY(h[i]));
+  for(let i=0;i<4;i++){ const j=(i+1)%4; quad(3,M.wall,lo[i],lo[j],hi[j],hi[i]); tri(3,M.thorn,hi[i],hi[j],ap); seg(3,hi[i],ap); seg(3,hi[i],hi[j]); seg(3,lo[i],hi[i]); }
+  seg(3,ap,ap.clone().setY(APEX+.45));
+  return {q:hi.map(p=>p.clone().setY(23)), fy:F4+.03, cap:15};
+});
+{ // pleated glass dome on thirty ribs over the central void, as built
+  const y0=F3+.45; add(3, ring(8.7,9.35,F3,.45), M.concD);
+  RING12.forEach(a=>{ const b=a+12, m=a+6, Vo=P(9,a,y0), Vb=P(9,b,y0), Ro=P(9,m,y0+.8), Vi=P(1.5,a,y0+1.9), Wi=P(1.5,b,y0+1.9), Ri=P(1.5,m,y0+2.3);
+    quad(3,M.glass,Vo,Ro,Ri,Vi); quad(3,M.glass,Ro,Vb,Wi,Ri); tri(3,M.glass,Vo,Vb,Ro);
+    seg(3,Ro,Ri); fin(3,Vo,Vi); seg(3,Vo,Ro); seg(3,Ro,Vb); fin(3,Vo,Vb); });
+  const l=add(3,new THREE.CylinderGeometry(1.7,1.9,.55,30),M.concD); l.position.y=y0+2.2;
+  const s=new THREE.SphereGeometry(1.25,24,8,0,Math.PI*2,0,Math.PI/2); s.translate(0,y0+2.47,0); add(3,s,M.glass,false); arc(seg,3,1.25,y0+2.48,0,360,12);
+}
+const courts = PATIOS.map(c=>{                                               // ridged glass over each court
+  const y=F3+.45, r1=R.i+.25, r2=R.p-.25; add(3, sec(R.i-.25,R.p+.25,c-12.7,c+12.7,F3,.45,[[r1,r2,c-11.5,c+11.5]]), M.concD);
+  for(let j=0;j<4;j++){ const a=c-11.5+j*5.75, b=a+5.75, m=a+2.875, A1=P(r1,a,y),A2=P(r2,a,y),B1=P(r1,b,y),B2=P(r2,b,y),M1=P(r1,m,y+.55),M2=P(r2,m,y+1);
+    quad(3,M.glass,A1,A2,M2,M1); quad(3,M.glass,B2,B1,M1,M2); tri(3,M.glass,A1,B1,M1); tri(3,M.glass,A2,B2,M2);
+    seg(3,M1,M2); fin(3,A1,A2); fin(3,B1,B2); seg(3,A1,M1); seg(3,M1,B1); seg(3,A2,M2); seg(3,M2,B2);
+    for(let t=.2;t<1;t+=.2){ const x1=A1.clone().lerp(A2,t), x2=M1.clone().lerp(M2,t), x3=B1.clone().lerp(B2,t); fin(3,x1,x2); fin(3,x2,x3); } }
+  return {q:[P(r1,c-11.5,y),P(r2,c-11.5,y),P(r2,c+11.5,y),P(r1,c+11.5,y)], fy:HALL-.15, cap:40};
+});
+WEDGES.forEach(w=>[11.9,20.6].forEach(r=>{                                   // louvred ventilation boxes on the terrace
+  col(3,M.concD,r,w,F3+.01,F3+.95,1.7,1.9); const c=[P(r-1,w),P(r+1,w),P(r+1,w),P(r-1,w)].map((p,i)=>p.add(P(i<2===(i%2===0)?1.1:-1.1,w+90)).setY(F3+.95));
+  const k=[P(r-1,w).add(P(1.1,w+90)),P(r+1,w).add(P(1.1,w+90)),P(r+1,w).add(P(-1.1,w+90)),P(r-1,w).add(P(-1.1,w+90))].map(p=>p.setY(F3+.95)), ap=P(r,w,F3+1.5);
+  for(let i=0;i<4;i++){ tri(3,M.zinc,k[i],k[(i+1)%4],ap); seg(3,k[i],k[(i+1)%4]); fin(3,k[i],ap); }
+}));
+
+
+/* ================= THE PANTHEON (Rome, c. 125 AD) at the same scale, in four structural layers ================= */
+pan.position.x = PX; pan.visible = false; const pGround = [];
+{ const RI=21.65, RO=27.9, SPR=21.65, pp=(r,a)=>[r*Math.cos(a*D), r*Math.sin(a*D)];
+  const shp=(pts,holes=[])=>{ const sh=new THREE.Shape(); pts.forEach((p,i)=>sh[i?'lineTo':'moveTo'](p[0],p[1])); sh.closePath();
+    holes.forEach(([x,y,r])=>{ const h=new THREE.Path(); h.absarc(x,y,r,0,Math.PI*2,true); sh.holes.push(h); }); return sh; };
+  const poly=(pts,y,h,holes)=>ext(shp(pts,holes),y,h,10);
+  const pbox=(L,mat,x1,x2,y1,y2,z1,z2,e=true)=>{ const g=new THREE.BoxGeometry(x2-x1,y2-y1,z2-z1); g.translate((x1+x2)/2,(y1+y2)/2,(z1+z2)/2); return add(L,g,mat,e); };
+  const cyl=(L,mat,x,z,y1,y2,rt,rb,n=28)=>{ const g=new THREE.CylinderGeometry(rt,rb,y2-y1,n); g.translate(x,(y1+y2)/2,z); return add(L,g,mat); };
+  const lathe=(L,pts,mat)=>add(L,new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(p[0],p[1])),112),mat);
+  const clipY=(pl,y0,y1)=>{ const cl=(pts,yc,up)=>{ const o=[]; pts.forEach((a,i)=>{ const b=pts[(i+1)%pts.length], ia=up?a[1]>=yc:a[1]<=yc, ib=up?b[1]>=yc:b[1]<=yc; if(ia) o.push(a); if(ia!==ib){ const t=(yc-a[1])/(b[1]-a[1]); o.push([a[0]+(b[0]-a[0])*t,yc]); } }); return o; }; const r=cl(cl(pl,y0,true),y1,false); r.push(r[0]); return r; };
+  function column(L,x,z,y0,hs,k){ let y=y0; const st=(h,f)=>{ f(y,y+h); y+=h; };
+    st(.3*k,(a,b)=>pbox(L,PM.dark,x-1.02*k,x+1.02*k,a,b,z-1.02*k,z+1.02*k)); st(.22*k,(a,b)=>cyl(L,PM.stone,x,z,a,b,.98*k,.98*k)); st(.16*k,(a,b)=>cyl(L,PM.stone,x,z,a,b,.84*k,.84*k)); st(.2*k,(a,b)=>cyl(L,PM.stone,x,z,a,b,.93*k,.93*k));
+    st(hs,(a,b)=>cyl(L,PM.stone,x,z,a,b,.66*k,.75*k)); st(.2*k,(a,b)=>cyl(L,PM.stone,x,z,a,b,.74*k,.74*k)); st(1.25*k,(a,b)=>cyl(L,PM.dark,x,z,a,b,1.04*k,.68*k)); st(.25*k,(a,b)=>pbox(L,PM.dark,x-1.08*k,x+1.08*k,a,b,z-1.08*k,z+1.08*k)); return y; }
+
+  /* ---- P1 · ground: ring foundation 4.5 m deep under the wall, footings under the porch, paving ---- */
+  { const o=[[-42,-38],[42,-38],[42,64],[-42,64]], sh=shp(o); const h=new THREE.Path(); [[-33,-34],[-33,60],[33,60],[33,-34]].forEach((p,i)=>h[i?'lineTo':'moveTo'](p[0],p[1])); h.closePath(); sh.holes.push(h); pGround.push(add(4,ext(sh,-2,1.999,1),PM.ground)); }
+  pGround.push(pbox(4,PM.ground,-33,33,-.5,-.001,-60,34));
+  add(4,ring(20.3,29.2,-4.5,4),PM.found); add(4,ring(19.2,30.3,-4.5,1.4),PM.found);                      // ring with its widened toe
+  pbox(4,PM.found,-18.6,18.6,-3.6,-.5,-53.6,-30.4);
+  add(4,ring(0,RI-.03,-.5,.56),PM.floor); pbox(4,PM.floor,-18.2,18.2,-.5,.06,-53.2,-36.3);
+  for(let i=-6;i<=6;i++) for(let j=-6;j<=6;j++){ const x=i*3.3, z=j*3.3; if(Math.hypot(x,z)>18.6) continue; const y=.075, h=1.25;
+    const c=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>new V(x+a*1.65,y,z+b*1.65)); for(let n=0;n<4;n++) fin(4,c[n],c[(n+1)%4]);
+    if((i+j)%2===0){ for(let f=0;f<360;f+=20) fin(4,new V(x+h*Math.cos(f*D),y,z+h*Math.sin(f*D)),new V(x+h*Math.cos((f+20)*D),y,z+h*Math.sin((f+20)*D))); }
+    else { const q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>new V(x+a*1.1,y,z+b*1.1)); for(let n=0;n<4;n++) fin(4,q[n],q[(n+1)%4]); } }
+
+  /* ---- P2 · lower drum: eight piers, each with a hollow chamber, between seven exedrae and the door ---- */
+  const EX={0:'semi',45:'rect',90:'door',135:'rect',180:'semi',225:'rect',270:'semi',315:'rect'};
+  function side(axis,dir){            // half an exedra, from the outer face at the axis to the inner face of the pier; dir=+1 pier lies at larger angles
+    const type=EX[(axis+360)%360], pts=[];
+    if(type==='door'){ const sx=dir>0?-1:1; pts.push([3*sx,Math.sqrt(RO*RO-9)],[3*sx,Math.sqrt(RI*RI-9)]); return pts; }
+    pts.push(pp(RO,axis));
+    if(type==='rect'){ for(let i=0;i<=8;i++) pts.push(pp(25.9,axis+dir*11.8*i/8)); }
+    else { const rho=RI*Math.sin(11.8*D), rc=RI*Math.cos(11.8*D), u=[Math.cos(axis*D),Math.sin(axis*D)], t=[-u[1],u[0]];
+      for(let f=0;f<=80;f+=10){ const rr=rc+rho*Math.cos(f*D), tt=dir*rho*Math.sin(f*D); pts.push([u[0]*rr+t[0]*tt,u[1]*rr+t[1]*tt]); } }
+    pts.push(pp(RI,axis+dir*11.8)); return pts; }
+  for(let k=0;k<8;k++){ const a=22.5+45*k, A=side(a-22.5,1), B=side(a+22.5,-1), pts=[];
+    const a0=EX[(a-22.5+360)%360]==='door'?Math.atan2(A[0][1],A[0][0])/D:a-22.5, a1=EX[(a+22.5)%360]==='door'?Math.atan2(B[0][1],B[0][0])/D:a+22.5;
+    for(let x=a0;x<a1-.2;x+=1.5) pts.push(pp(RO,x)); B.forEach(p=>pts.push(p));
+    const b1=Math.atan2(B[B.length-1][1],B[B.length-1][0])/D, b0=Math.atan2(A[A.length-1][1],A[A.length-1][0])/D, f1=b1<0&&a>90?b1+360:b1, f0=b0<0&&a>90?b0+360:b0;
+    for(let x=f1-1.5;x>f0+.2;x-=1.5) pts.push(pp(RI,x)); A.slice().reverse().forEach(p=>pts.push(p));
+    const c=pp(24.75,a); add(5,poly(pts,.002,12.9,[[c[0],c[1],2.15]]),PM.wall1); }
+  [0,45,135,180,225,270,315].forEach(a=>{ const u=P(1,a), t=P(1,a+90); [-2.9,2.9].forEach(d=>{ const p=u.clone().multiplyScalar(21.5).addScaledVector(t,d); column(5,p.x,p.z,.06,8.55,.74); });
+    [-11.8,11.8].forEach(d=>col(5,PM.dark,21.52,a+d,.06,10.6,.5,1.0)); add(5,sec(21.0,RI+.4,a-12.4,a+12.4,10.62,2.26),PM.dark); });
+  for(let k=0;k<8;k++){ const a=22.5+45*k, u=P(1,a), t=P(1,a+90);
+    col(5,PM.dark,20.95,a,.06,1.7,1.3,4.0); [-1.45,1.45].forEach(d=>{ const p=u.clone().multiplyScalar(20.7).addScaledVector(t,d); cyl(5,PM.stone,p.x,p.z,1.7,5.4,.24,.28,16); });
+    col(5,PM.dark,20.95,a,5.4,6.0,1.3,4.1); const f=d=>u.clone().multiplyScalar(d), A=f(20.3).addScaledVector(t,-2.05).setY(6), B=f(20.3).addScaledVector(t,2.05).setY(6), C=f(20.3).setY(7),A2=f(21.6).addScaledVector(t,-2.05).setY(6),B2=f(21.6).addScaledVector(t,2.05).setY(6),C2=f(21.6).setY(7);
+    tri(5,PM.open,A,B,C); quad(5,PM.open,A,C,C2,A2); quad(5,PM.open,C,B,B2,C2); seg(5,A,C); seg(5,C,B); seg(5,A,B); }
+  add(5,ring(RO-.1,28.45,12.36,.5),PM.dark);
+  const arch=(L,a,sp,y0)=>{ let p=null; for(let f=0;f<=180;f+=12){ const q=P(RO+.05,a+sp*Math.cos(f*D),y0+sp*D*RO*Math.sin(f*D)); if(p) fin(L,p,q); p=q; } };
+  const course=(L,y)=>arc(fin,L,RO+.05,y,0,360,3);                                                       // bonding courses of large bricks
+  for(let k=0;k<8;k++) if(k!==1) arch(5,45*k+45,9.5,2.5); [2.4,4.8,7.2,9.6].forEach(y=>course(5,y));
+  [1,-1].forEach(sg=>pbox(5,PM.wall1,sg>0?3.2:-17,sg>0?17:-3.2,.004,12.9,-36.3,-26));
+  [1,-1].forEach(sg=>{ const g=new THREE.BoxGeometry(3.05,7.5,.26); g.translate(1.525*sg,3.76,0); const m=add(5,g,PM.bronze); m.position.set(-3.1*sg,.06,-30); m.rotation.y=sg*1.15; });
+  const XS=Array.from({length:8},(_,i)=>-15.75+4.5*i); let top=0;
+  XS.forEach(x=>top=column(5,x,-50.6,.06,11.8,1)); [0,2,5,7].forEach(i=>[-46.1,-41.6].forEach(z=>column(5,XS[i],z,.06,11.8,1)));
+  [0,2,5,7].forEach(i=>pbox(5,PM.dark,XS[i]-.9,XS[i]+.9,.06,12.88,-36.9,-36.32));
+
+  /* ---- P3 · attic: a ring wall lightened by sixteen chambers, relieving arches on its face; porch entablature and roof trusses ---- */
+  { const sh=new THREE.Shape(); sh.absarc(0,0,RO,0,Math.PI*2,false); const h=new THREE.Path(); h.absarc(0,0,RI,0,Math.PI*2,true); sh.holes.push(h);
+    for(let k=0;k<16;k++){ const c=pp(24.75,22.5*k), q=new THREE.Path(); q.absarc(c[0],c[1],k%2?1.9:1.45,0,Math.PI*2,true); sh.holes.push(q); }
+    add(6,ext(sh,12.9,SPR-12.9,40),PM.wall2); }
+  add(6,ring(RO-.1,28.4,21.24,.45),PM.dark); add(6,ring(21.0,RI+.1,20.86,.7),PM.dark);
+  for(let k=0;k<16;k++) arch(6,11.25+22.5*k,8.6,13.6); [15.3,17.7,20.1].forEach(y=>course(6,y));
+  for(let k=0;k<8;k++){ const a=22.5+45*k; [-5.6,5.6].forEach(d=>{ const c=[[-1.5,14.6],[1.5,14.6],[1.5,19],[-1.5,19]].map(([x,y])=>P(RI-.04,a+d+x*2.6,y)); for(let i=0;i<4;i++) fin(6,c[i],c[(i+1)%4]); }); }
+  [1,-1].forEach(sg=>pbox(6,PM.wall2,sg>0?3.2:-17,sg>0?17:-3.2,12.9,24.5,-36.3,-26)); pbox(6,PM.wall2,-3.2,3.2,12.9,24.5,-36.3,-26);
+  pbox(6,PM.dark,-17.45,17.45,24.5,24.95,-36.75,-26.3);
+  { const g=new THREE.ExtrudeGeometry(shp([[-17.3,24.95],[17.3,24.95],[0,30.2]]),{depth:8.6,bevelEnabled:false}); g.translate(0,0,-36.6); add(6,g,PM.wall2); }
+  for(let i=1;i<4;i++) fin(6,new V(-3.1,7.6+i*1.2,-30),new V(3.1,7.6+i*1.2,-30));
+  [0,2,5,7].forEach(i=>pbox(6,PM.dark,XS[i]-.9,XS[i]+.9,12.9,top,-36.9,-36.32));
+  pbox(6,PM.stone,-17,17,top,top+3.1,-51.7,-49.5); pbox(6,PM.dark,-17.5,17.5,top+3.1,top+3.6,-52.2,-49.4);
+  [-15.75,15.75].forEach(x=>{ pbox(6,PM.stone,x-1.1,x+1.1,top+.002,top+3.1,-49.5,-36.3); pbox(6,PM.dark,x<0?-17.5:x-.4,x<0?x+.4:17.5,top+3.1,top+3.6,-49.4,-36.4); });
+  [XS[2],XS[5]].forEach(x=>pbox(6,PM.stone,x-.8,x+.8,top+.002,top+1.6,-49.5,-36.3));
+  { const y=top+3.6, g=new THREE.ExtrudeGeometry(shp([[-17.5,y],[17.5,y],[0,y+6.4]]),{depth:.9,bevelEnabled:false}); g.translate(0,0,-52.2); add(6,g,PM.stone);
+    const z=-52.24; [[-15.2,y+.45],[15.2,y+.45],[0,y+5.95]].forEach((p,i,a)=>{ const q=a[(i+1)%3]; fin(6,new V(p[0],p[1],z),new V(q[0],q[1],z)); });
+    for(let z=-49.6;z<-37;z+=2.5){                                                                     // king-post trusses (timber today, bronze in antiquity)
+      beam(6,PM.timber,new V(-17,y+.3,z),new V(17,y+.3,z),.5,.4); [1,-1].forEach(sg=>{ beam(6,PM.timber,new V(17*sg,y+.55,z),new V(0,y+6.05,z),.46,.36); beam(6,PM.timber,new V(0,y+.7,z+.01),new V(8.5*sg,y+3.1,z+.01),.3,.28); });
+      beam(6,PM.timber,new V(0,y+.56,z),new V(0,y+5.8,z),.36,.34); }
+    [1,-1].forEach(sg=>{ [3,6.5,10,13.5].forEach(x=>beam(6,PM.timber,new V(x*sg,y+6.72-x*.3657,-51.2),new V(x*sg,y+6.72-x*.3657,-36.7),.3,.3));
+      quad(6,PM.tile,new V(17.5*sg,y+.62,-52.2),new V(17.5*sg,y+.62,-36.4),new V(0,y+7.02,-36.4),new V(0,y+7.02,-52.2)); });
+    beam(6,PM.timber,new V(0,y+6.5,-51.2),new V(0,y+6.5,-36.7),.4,.34);
+    const c=document.createElement('canvas'); c.width=2048; c.height=96; const x=c.getContext('2d'); x.fillStyle='#0d0d0d'; x.font='500 70px Georgia,"Times New Roman",serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('M · AGRIPPA · L · F · COS · TERTIVM · FECIT',1024,50);
+    const tx=new THREE.CanvasTexture(c); tx.colorSpace=THREE.SRGBColorSpace; const m=new THREE.Mesh(new THREE.PlaneGeometry(31,1.45), new THREE.MeshBasicMaterial({map:tx,transparent:true,clippingPlanes:pcuts,clipIntersection:true}));
+    m.position.set(0,top+1.9,-51.73); m.rotation.y=Math.PI; layers[6].add(m); }
+
+  /* ---- P4 · dome: haunch with seven step-rings, coffered shell, brick ring round the oculus; three grades of concrete ---- */
+  { const pr=[[RO,SPR],[RO,30.4],[27.2,30.4],[27.2,31]]; for(let k=0;k<7;k++){ pr.push([26.9-1.15*k,31+.95*k]); pr.push([26.9-1.15*k,31.95+.95*k]); }
+    [[16,39.75],[13,41.3],[10,42.55],[7,43.5],[4.95,44.15],[4.95,44.38],[4.4,44.38]].forEach(p=>pr.push(p));
+    const sp=(e,r=RI)=>[r*Math.cos(e*D), SPR+r*Math.sin(e*D)];
+    for(let e=78.3;e>59;e-=3.2) pr.push(sp(e)); pr.push(sp(59)); pr.push(sp(59,RI+.45)); for(let e=56;e>2;e-=3) pr.push(sp(e,RI+.45)); pr.push(sp(2,RI+.45)); pr.push(sp(2)); pr.push([RI,SPR+.001]);
+    lathe(7,clipY(pr,SPR-1,30.39),PM.domeA); lathe(7,clipY(pr,30.39,37.66),PM.domeB); lathe(7,clipY(pr,37.66,60),PM.domeC);
+    add(7,ring(27.1,28.6,29.98,.45),PM.dark);
+    const EJ=[2,13.4,24.8,36.2,47.6,59];
+    EJ.forEach(e=>lathe(7,[sp(e+1.2,RI-.02),sp(e-1.2,RI-.02),sp(e-1.2,RI+.5),sp(e+1.2,RI+.5),sp(e+1.2,RI-.02)],PM.stone));
+    const S3=(e,az,r)=>new V(r*Math.cos(e*D)*Math.cos(az*D), SPR+r*Math.sin(e*D), -r*Math.cos(e*D)*Math.sin(az*D));
+    for(let k=0;k<28;k++){ const az=k*360/28+360/56;
+      for(let e=2;e<59;e+=3) beam(7,PM.stone,S3(e,az,RI+.22),S3(e+3,az,RI+.22),.5,2*RI*Math.cos((e+1.5)*D)*Math.tan(1.8*D));
+      for(let j=0;j<5;j++){ const ec=(EJ[j]+EJ[j+1])/2, he=(EJ[j+1]-EJ[j])/2-1.2, ac=k*360/28; [.78,.56,.36].forEach(f=>{ const c=[[1,1],[1,-1],[-1,-1],[-1,1]].map(([a,b])=>S3(ec+he*f*a,ac+4.6*f*b,RI+.43)); for(let i=0;i<4;i++) fin(7,c[i],c[(i+1)%4]); }); } }
+    add(7,ring(4.34,5.55,42.84,1.6),PM.dark); add(7,ring(4.16,4.42,42.7,.34),PM.bronze);                  // compression ring of upright bricks, bronze flashing
+    for(let k=0;k<16;k++) arch(7,11.25+22.5*k,8.6,22.6); [24.2,26.6,29].forEach(y=>course(7,y));
+    for(let k=0;k<28;k++){ const a=k*360/28; let p=null; [[18.85,37.66],[16,39.76],[13,41.31],[10,42.56],[7,43.51],[5,44.16]].forEach(([r,y])=>{ const q=P(r,a,y+.02); if(p) fin(7,p,q); p=q; }); } }
+}
+
+/* ---------- finalize ---------- */
+const unit = new THREE.BoxGeometry(1,1,1);
+const CORN = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]].map(c=>new V(...c).multiplyScalar(.5));
+const EIDX = [0,1,1,2,2,3,3,0,4,5,5,6,6,7,7,4,0,4,1,5,2,6,3,7];
+buckets.forEach(b=>{ const im=new THREE.InstancedMesh(unit,b.mat,b.list.length);
+  b.list.forEach((m,i)=>{ im.setMatrixAt(i,m); if(!b.mat.userData.noEdge){ const c=CORN.map(p=>p.clone().applyMatrix4(m)); for(let e=0;e<24;e+=2) seg(b.layer,c[EIDX[e]],c[EIDX[e+1]]); } });
+  im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.layers.enable(b.layer>=4?2:1); layers[b.layer].add(im);
+  const ib=new THREE.InstancedMesh(unit, b.mat.userData.back || (b.layer>=4?backPan:backMain), b.list.length); ib.instanceMatrix=im.instanceMatrix; ib.frustumCulled=false; ib.layers.enable(b.layer>=4?7:4); layers[b.layer].add(ib); });
+soups.forEach(s=>{ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(s.v,3)); g.computeVertexNormals(); s.mesh=add(s.layer,g,s.mat,false); });
+[[lines,edgeMat],[fines,fineMat]].forEach(([set,mat])=>set.forEach((l,i)=>{ if(!l.length) return; const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(l,3));
+  const ls=new THREE.LineSegments(g, i>=4 ? (mat===edgeMat?pEdge:pFine) : mat); ls.frustumCulled=false; layers[i].add(ls); }));
+
+/* ---------- sun rays: dashed outlines of the light entering each thorn and court ---------- */
+const rayFill = new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.035,depthWrite:false,side:THREE.DoubleSide,clippingPlanes:cut,clipIntersection:true});
+const rayLine = new THREE.LineDashedMaterial({color:0x0d0d0d,transparent:true,opacity:.7,dashSize:.5,gapSize:.35,clippingPlanes:cut,clipIntersection:true});
+clipMats.push(rayFill, rayLine);
+const rays = new THREE.Group(); layers[3].add(rays);
+const shafts = [...thorns,...courts].map(t=>{
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(24),3)); const idx=[]; for(let i=0;i<4;i++){ const j=(i+1)%4; idx.push(i,j,4+j,i,4+j,4+i); } g.setIndex(idx);
+  const lg=new THREE.BufferGeometry(); lg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(48),3)); lg.setAttribute('lineDistance',new THREE.BufferAttribute(new Float32Array(16),1));
+  const mesh=new THREE.Mesh(g,rayFill), ln=new THREE.LineSegments(lg,rayLine); mesh.frustumCulled=ln.frustumCulled=false; mesh.renderOrder=5; rays.add(mesh,ln); return {...t,g,lg};
+});
+
+/* the Pantheon's one ray: the cylinder of light from the oculus to the patch it throws on wall, dome or floor */
+const ON = 32, oFill = rayFill.clone(), oLine = rayLine.clone(); oFill.clippingPlanes = oLine.clippingPlanes = [];
+const oG = new THREE.BufferGeometry(), oL = new THREE.BufferGeometry();
+oG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ON*2*3),3)); { const ix=[]; for(let i=0;i<ON;i++){ const j=(i+1)%ON; ix.push(i,j,ON+j,i,ON+j,ON+i); } oG.setIndex(ix); }
+oL.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ON*3*2*3),3)); oL.setAttribute('lineDistance', new THREE.BufferAttribute(new Float32Array(ON*3*2),1));
+const oculus = new THREE.Group(); { const m=new THREE.Mesh(oG,oFill), l=new THREE.LineSegments(oL,oLine); m.frustumCulled=l.frustumCulled=false; m.renderOrder=5; oculus.add(m,l); layers[7].add(oculus); }
+function oculusRay(dir){ const RI=21.65, SPR=21.65, pa=oG.attributes.position, pl=oL.attributes.position, ld=oL.attributes.lineDistance, top=[], hit=[];
+  for(let i=0;i<ON;i++){ const a=i/ON*Math.PI*2, p=new V(4.4*Math.cos(a),43.6,4.4*Math.sin(a));
+    const A=dir.x*dir.x+dir.z*dir.z, B=2*(p.x*dir.x+p.z*dir.z), C=p.x*p.x+p.z*p.z-RI*RI, tc=A>1e-9?(-B+Math.sqrt(B*B-4*A*C))/(2*A):1e9, tf=(p.y-.08)/-dir.y; let t=Math.min(tc,tf);
+    if(tc<tf && p.y+tc*dir.y>SPR){ const q=p.clone().setY(p.y-SPR), qd=q.dot(dir); t=-qd+Math.sqrt(Math.max(0,qd*qd-(q.lengthSq()-RI*RI))); }
+    top.push(p); hit.push(p.clone().addScaledVector(dir,t*.995)); }
+  let k=0; const put=(a,b)=>{ pl.setXYZ(k,a.x,a.y,a.z); pl.setXYZ(k+1,b.x,b.y,b.z); ld.setX(k,0); ld.setX(k+1,a.distanceTo(b)); k+=2; };
+  for(let i=0;i<ON;i++){ const j=(i+1)%ON; pa.setXYZ(i,top[i].x,top[i].y,top[i].z); pa.setXYZ(ON+i,hit[i].x,hit[i].y,hit[i].z); put(top[i],hit[i]); put(hit[i],hit[j]); put(top[i],top[j]); }
+  pa.needsUpdate=pl.needsUpdate=ld.needsUpdate=true; }
+
+/* ---------- site: white base carrying the structural plan as a line drawing ---------- */
+const site = new THREE.Group(); scene.add(site);
+const base = new THREE.Mesh(new THREE.CircleGeometry(1400,64), ink(0xffffff,{open:true})); base.material.clippingPlanes=[]; clipMats.pop();
+base.rotation.x=-Math.PI/2; base.position.y=-2.02; base.receiveShadow=true; base.layers.enable(3); site.add(base);
+const base2 = (()=>{ const sh=new THREE.Shape(); sh.moveTo(-1400,-1400); sh.lineTo(1400,-1400); sh.lineTo(1400,1400); sh.lineTo(-1400,1400); sh.closePath();
+  const h=new THREE.Path(); h.moveTo(PX-33,-34); h.lineTo(PX-33,60); h.lineTo(PX+33,60); h.lineTo(PX+33,-34); h.closePath(); sh.holes.push(h);
+  const m=new THREE.Mesh(new THREE.ShapeGeometry(sh), base.material); m.rotation.x=-Math.PI/2; m.position.y=-2.02; m.receiveShadow=true; m.layers.enable(3); m.visible=false; site.add(m); return m; })();
+const pit = new THREE.Mesh(new THREE.PlaneGeometry(66,94), base.material); pit.rotation.x=-Math.PI/2; pit.position.set(PX,-4.72,-13); pit.receiveShadow=true; pit.layers.enable(3); pit.visible=false; site.add(pit);
+{ const pl=[], Y=-1.985, L=(a,b)=>pl.push(a,b), A=(r,a0=0,a1=360)=>{ for(let x=a0;x<a1;x+=2) L(P(r,x,Y),P(r,x+2,Y)); };
+  A(R.i); A(R.m,A0,A1); A(R.f,A0,A1); A(R.b,A0,A1);
+  for(let k=0;k<60;k++){ const r=k%2?8.95:7.95, r2=k%2?7.95:8.95; L(P(r,k*6,Y),P(r2,k*6+6,Y)); }
+  AXES.forEach(a=>{ const t=P(.2,a-90); L(P(a%12?R.m:R.p,a,Y).add(t),P(R.tip,a,Y).add(t)); L(P(a%12?R.m:R.p,a,Y).sub(t),P(R.tip,a,Y).sub(t)); });
+  BAYS.forEach(a=>[[R.p,R.lat],[R.f,39.7]].forEach(([r1,r2])=>{ L(P(r1,a,Y),P(r2,a+6,Y)); L(P(r1,a+6,Y),P(r2,a,Y)); }));
+  RING12.forEach(a=>{ L(P(R.c,a,Y),P(R.i,a,Y)); L(P(R.i,a,Y),P(R.c,a+12,Y)); L(P(R.i,a,Y),P(R.c,a-12,Y)); });
+  PATIOS.forEach(c=>{ [-12,12].forEach(d=>L(P(R.i,c+d,Y),P(R.p,c+d,Y))); A(R.p,c-12,c+12); });
+  WEDGES.forEach(w=>[-1,1].forEach(s=>{ L(P(R.p,w+6*s,Y),P(17.6,w,Y)); L(P(17.6,w,Y),P(R.i,w+6*s,Y)); }));
+  [E0,E1].forEach(a=>L(P(R.i,a,Y),P(R.b,a,Y)));
+  site.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pl), bp(.5))); }
+{ const pts=[]; for(let x=0;x<360;x+=2) pts.push(P(50,x,.03),P(50,x+2,.03)); for(let k=0;k<60;k++) pts.push(P(k%5?49.3:48.4,k*6,.03),P(50,k*6,.03));
+  pts.push(new V(-40,.03,54),new V(40,.03,54),new V(-40,.03,52.6),new V(-40,.03,55.4),new V(40,.03,52.6),new V(40,.03,55.4),new V(0,.03,-51),new V(0,.03,-58),new V(-1.3,.03,-55.4),new V(0,.03,-58),new V(1.3,.03,-55.4),new V(0,.03,-58));
+  site.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), bp(.55))); }
+function label(text,h){ const c=document.createElement('canvas'), x=c.getContext('2d'), f='400 60px "IBM Plex Mono",ui-monospace,monospace'; x.font=f; c.width=Math.ceil(x.measureText(text).width)+24; c.height=88;
+  x.font=f; x.fillStyle='#0d0d0d'; x.textBaseline='middle'; x.fillText(text,12,46); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false})); s.scale.set(h*c.width/c.height,h,1); return s; }
+const l1=label('Ø 80.00',1.7); l1.position.set(0,1.5,57.5); const l2=label('N',2.8); l2.position.set(0,1.8,-60.5); site.add(l1,l2);
+const sunMark = label('☉',6); scene.add(sunMark);
+
+/* ---------- notes ---------- */
+const LNAMES = ['Ground works & auditorium','Radial concrete frames','Floor slabs','Crown of rooflights'];
+const SPOTS = [
+ {l:0,r:0,a:0,y:8.5,t:'Ribbed dome',x:'The centre of the wheel is a circular room sunk below the entrance level. Thirty concrete ribs converge on a stepped ring around an oculus, and a short concrete drum above the oculus brings daylight down. The sections label the room as a multi-purpose hall for lectures and projections.',d:[['Radius','≈ 8.5 m'],['Floor','−1.40'],['Oculus ring','+6.30']]},
+ {l:0,r:20,a:300,y:.4,t:'Basement stores',x:'The basement exists only under the six solid wedges; the five courts between them stay as ground. The basement plan is the same star as the floors above. The fanned shelving is illustrative.',d:[['Floor','−1.40'],['Extent','radius 14 – 25 m']]},
+ {l:0,r:31,a:270,y:2.2,t:'Entrance stair',x:'One of the six slots of the plan is left open as a gate. A broad stair climbs between two radial walls to a landing and on to the first floor, where it meets the ring around the central void. The upper floors cross the slot as bridges.',d:[['Width','24° · two segments'],['Rise','0 → +2.70 → +6.30']]},
+ {l:1,r:35.6,a:318,y:10,t:'Twin radial frame',x:'Unrolling the structural plan gives a frame every 6°: sixty positions, less those inside the gate. Each frame is a pair of slender ribs with a shadow joint between them, so every column, beam and rafter reads as a double line. The concrete is left board-marked.',d:[['Module','6° · 57 axes drawn'],['Published count','30 segments · 56 frames'],['Rib','≈ 20 cm, 20 cm apart']]},
+ {l:1,r:40.4,a:234,y:10.6,t:'Bracket heads & planters',x:'The twin beams pass through the façade and run about 4.5 m beyond it. Each pair ends in an upturned head, and a concrete planter trough spans from head to head to make the parapet. The ground floor stands back behind single columns.',d:[['Façade','radius 35.60'],['Edge','radius 40.00'],['Ground line','radius 34.00']]},
+ {l:1,r:38,a:294,y:5.4,t:'Crossed beams',x:'Between frames, diagonal ribs cross in an X with a square node at the centre, so every soffit becomes a field of diamond coffers. The plans draw three such rings: under the balconies, over the corridor and, as a star, round the central void. Use Extract one segment to see them on their own.',d:[['Rings','9–14 · 24.5–29 · 35.6–40 m'],['Pattern','one X per 6° bay']]},
+ {l:1,r:8.4,a:20,y:F2+.4,t:'Corbels of the central void',x:'Each floor ends at the central void in a ring of thirty toothed corbels: a short twin cantilever on every 12° axis, joined tip to tip by a zig-zag edge beam. The construction photograph shows two of these rings stacked.',d:[['Teeth','30 per floor'],['Void','radius 7.95 – 8.95']]},
+ {l:1,r:19.5,a:342,y:9,t:'Six-fold plan',x:'Inside the 6° rhythm of the perimeter runs a slower one of 60°. Five courts and the gate, each 24° wide, alternate with six solid wedges. Radial walls line the courts from basement to terrace.',d:[['Courts','30° 90° 150° 210° 330°'],['Gate','270° (plan south)']]},
+ {l:2,r:32,a:204,y:F1+.3,t:'Laboratory floors',x:'The outer ring is a clear band about 10 m deep between the middle ring of columns and the façade, repeated on three floors. Partitions can fall on any 6° axis. The project sections label the second floor “B.7 Biblioteca”.',d:[['Clear depth','≈ 9.8 m'],['Levels','+6.30 · +10.00 · +13.80']]},
+ {l:2,r:19,a:120,y:F3+.3,t:'Roof terrace',x:'Everything inside the outer ring stops at third-floor level and becomes a walkable terrace, labelled for sculpture in the sections. Louvred ventilation boxes and the court rooflights stand on it.',d:[['Level','+13.80'],['Extent','radius 0 – 25 m']]},
+ {l:3,r:R.mid,a:312,y:APEX+.5,t:'The thorn',x:'Over each frame the ridge opens into a rhombic concrete shaft. The twin ribs rise as posts on its inner and outer corners, its walls dip to a valley between frames, and a four-sided white pyramid closes it. Seen in a row, the pyramids are the crown.',d:[['Tip','+27.90'],['Shaft','radius 29.1 – 32.4'],['Count','one per frame']]},
+ {l:3,r:34.6,a:246,y:19.7,t:'Slate slopes',x:'Above the third floor the ring is a pitched roof of two 45° slate slopes, one facing out and one facing the terrace. Each bay has an arched hexagonal rooflight near the top, and a railed walkway runs along both eaves.',d:[['Eaves','+17.50'],['Ridge','+21.80']]},
+ {l:3,r:5,a:250,y:F3+2.6,t:'Pleated glass dome',x:'In the project sections light trusses span the central void. As built, and as your photographs show, a low dome of thirty pleated glass ridges closes it at terrace level, with a small lantern at the crown.',d:[['Radius','≈ 9 m'],['Pleats','30, on the 12° axes']]},
+ {l:3,r:19.5,a:30,y:F3+1.8,t:'Court rooflights',x:'Each of the five courts is closed at terrace level by parallel glass ridges on a concrete kerb. Turn on Sun rays to see the dashed outline of the light they admit.',d:[['Courts','5 × 24°'],['Level','+13.80']]},
+];
+const PNAMES = ['Pantheon · ground works','Pantheon · lower drum and porch','Pantheon · attic and porch roof','Pantheon · dome'];
+const PS = (l,x,y,z,t,txt,d) => SPOTS.push({l,t,x:txt,d,pw:new V(x,y,z)});
+PS(4,0,.4,30.5,'Ring foundation','The rotunda stands on a ring of concrete under the wall alone, not a raft. It is generally reported as about 7.3 m wide and 4.5 m deep, later widened with a second ring when the first settled. The floor inside is laid directly on the ground and falls slightly towards drains under the oculus.',[['Depth','≈ 4.5 m'],['Width','≈ 7.3 m, widened']]);
+PS(5,-9.5,7,22.9,'Piers and hollow chambers','The 6 m wall is not solid. Seven exedrae and the door divide it into eight piers, and each pier contains a hollow chamber, so the drum works as eight supports joined by arches.',[['Wall','≈ 6 m thick'],['Exedrae','7, alternately curved and square'],['Concrete','travertine and tufa']]);
+PS(5,0,9,-52.4,'Porch columns','Sixteen unfluted granite monoliths: eight in front and two groups of four behind, making three aisles. Bases and capitals are marble.',[['Shaft','11.8 m high, 1.5 m thick'],['Count','8 + 4 + 4']]);
+PS(6,26,18,-11,'Attic and relieving arches','Above the first cornice the ring continues with sixteen smaller chambers. Brick arches built through the full thickness of the wall carry the load sideways onto the piers, and courses of large bricks tie the facings to the core at intervals.',[['Level','12.9 – 21.65 m'],['Concrete','tufa and brick']]);
+PS(6,0,24.6,-45,'Porch roof trusses','King-post trusses span the three aisles under a tiled roof. The trusses are timber today; the bronze ones of antiquity were taken down in the 1620s.',[['Span','≈ 34 m over three aisles']]);
+PS(7,-21,35.5,12,'Step-rings','Seven concrete rings step up the haunch. They add weight where the dome pushes outwards and bring the thrust down inside the wall.',[['Rings','7'],['Shell','≈ 6 m at the base']]);
+PS(7,9,43.6,5,'Graded concrete','The aggregate gets lighter with height: travertine in the foundations, tufa and brick in the walls and lower dome, tufa and volcanic scoria near the top. In the section the cut concrete is drawn from black to pale grey in that order.',[['Span','43.2 m'],['Coffers','5 rows × 28']]);
+PS(7,0,45.3,0,'Oculus ring','The dome ends in an open ring 8.8 m across, lined with upright bricks that act as a compression ring. The shell is thinnest here.',[['Opening','Ø ≈ 8.8 m'],['Shell','≈ 1.2 – 1.5 m']]);
+const spotsEl = $('#spots');
+SPOTS.forEach((s,i)=>{ s.p=s.pw||P(s.r,s.a,s.y); const b=document.createElement('button'); b.className='spot'; b.textContent=i+1; b.title=s.t; b.setAttribute('aria-label',`Note ${i+1}: ${s.t}`); b.onclick=()=>openSpot(i); spotsEl.append(b); s.el=b; });
+let cur=-1;
+function openSpot(i){ if(S.cmp) $('#cmp').hidden=true; cur=(i+SPOTS.length)%SPOTS.length; if(!S.cmp && SPOTS[cur].l>3) cur = i<cur||i<0 ? 13 : 0; const s=SPOTS[cur]; if(!layers[s.l].visible) setLayer(s.l%4,true);
+  $('#iTag').textContent = s.l<4 ? `Note ${String(cur+1).padStart(2,'0')} · Layer ${s.l+1}` : `Note ${String(cur+1).padStart(2,'0')} · ${PNAMES[s.l-4]}`; $('#iTitle').textContent=s.t; $('#iText').textContent=s.x;
+  const dl=$('#iData'); dl.innerHTML=''; s.d.forEach(([k,v])=>{ const dt=document.createElement('dt'), dd=document.createElement('dd'); dt.textContent=k; dd.textContent=v; dl.append(dt,dd); });
+  $('#info').hidden=false; SPOTS.forEach((o,j)=>o.el.classList.toggle('on',j===cur)); }
+const closeSpot = () => { $('#info').hidden=true; if(S.cmp) $('#cmp').hidden=false; SPOTS.forEach(o=>o.el.classList.remove('on')); cur=-1; };
+$('#iClose').onclick=closeSpot; $('#iPrev').onclick=()=>openSpot(cur-1); $('#iNext').onclick=()=>openSpot(cur+1);
+
+/* ---------- state & controls ---------- */
+const S = {ex:0, xray:false, beams:true, spots:true, hour:10, decl:0, cut:0, mod:false, cmp:false, peel:false, over:0};
+const dirty = () => { renderer.shadowMap.needsUpdate = true; };
+const layerBtns = LNAMES.map((n,i)=>{ const b=document.createElement('button'); b.setAttribute('aria-pressed','true'); const k=document.createElement('i'), t=document.createElement('span'), u=document.createElement('u');
+  k.className='h'+i; t.textContent=`${i+1}  ${n}`; b.append(k,t,u); b.onclick=()=>setLayer(i,!layers[i].visible); $('#layers').append(b); return b; });
+function setLayer(i,v){ layers[i].visible=v; layers[i+4].visible=v; layerBtns[i].setAttribute('aria-pressed',v); dirty(); }
+const OFF=[0,30,74,104,0,18,44,74], ZK=2.1, TY=54;
+const camBase = () => ({t:controls.target.clone().sub(new V(0,TY*S.ex,0)), o:camera.position.clone().sub(controls.target).multiplyScalar(1/(1+ZK*S.ex))});
+function setCam(o,t,ex){ controls.target.copy(t).add(new V(0,TY*ex,0)); camera.position.copy(controls.target).addScaledVector(o,1+ZK*ex); }
+function setExplode(n,keepCam){ const b=camBase(); S.ex=n; if(!keepCam) setCam(b.o,b.t,n); layers.forEach((g,i)=>g.position.y=OFF[i]*n);
+  $('#ex').value=Math.round(n*100); $('#exOut').textContent=Math.round(n*100)+'%'; if(S.cmp && cur<0) $('#cmp').hidden = n>.04 || !!tour; dirty(); }
+$('#ex').oninput = e => { stopAll(); setExplode(e.target.value/100); };
+const tang = a => new V(-Math.sin(a*D),0,-Math.cos(a*D));
+function applyClip(){
+  const inter = !S.mod; clipMats.forEach(m=>{ if(m.clipIntersection!==inter){ m.clipIntersection=inter; m.needsUpdate=true; } });
+  if(S.mod){ cut[0].normal.copy(tang(MOD[0])); cut[1].normal.copy(tang(MOD[1])).negate(); cut[0].constant=cut[1].constant=.47; }
+  else if(S.cut<=0){ cut[0].constant=cut[1].constant=1e6; }
+  else { cut[0].normal.copy(tang(330.37)).negate(); cut[1].normal.copy(tang(330.37+S.cut)); cut[0].constant=cut[1].constant=0; }
+  if(!(S.cmp && S.peel)){ const on = S.cmp && S.cut>0 && !S.mod;                       // the same wedge, taken from the Pantheon's own centre
+    pcuts.forEach((p,i)=>{ p.normal.copy(on?cut[i].normal:tang(0)); p.constant = on ? -p.normal.x*panX : 1e6; }); }
+  $('#cut').disabled=S.mod; [...$('#modeSeg').children].forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m==='1')===S.mod)); dirty();
+}
+function setCut(w){ S.cut=w; $('#cut').value=w; $('#cutOut').textContent=Math.round(w)+'°'; applyClip(); }
+function setMod(on){ S.mod=on; applyClip(); }
+$('#cut').oninput = e => { stopAll(); setCut(+e.target.value); };
+$('#modeSeg').onclick = e => { const b=e.target.closest('button'); if(!b) return; stopAll(); if(b.dataset.m==='1') setView('mod'); else { setMod(false); setExplode(0); setView('iso'); } };
+$('#tod').oninput = e => { stopAll(); S.hour=+e.target.value; updateSun(); };
+function setSeason(d){ S.decl=d; [...$('#season').children].forEach(x=>x.setAttribute('aria-pressed',+x.dataset.d===d)); updateSun(); }
+$('#season').onclick = e => { const b=e.target.closest('button'); if(b){ stopAll(); setSeason(+b.dataset.d); } };
+$('#tog').onclick = e => { const b=e.target.closest('button'); if(!b) return; S[b.dataset.k]=!S[b.dataset.k]; applyToggles(); };
+function applyToggles(){ [...$('#tog').children].forEach(b=>b.setAttribute('aria-pressed',S[b.dataset.k]));
+  M.slate.opacity=S.xray?.1:1; M.slate.depthWrite=!S.xray; M.zinc.opacity=S.xray?.25:1; M.zinc.depthWrite=!S.xray; soups.forEach(s=>{ if(s.mesh && (s.mat===M.slate||s.mat===M.zinc)) s.mesh.layers[S.xray?'disable':'enable'](5); }); spotsEl.style.display=S.spots?'':'none'; updateSun(); }
+const u312 = P(1,312);
+const VIEWS = {iso:[[74,52,96],[0,9,0]], ent:[[10,17,118],[0,11,0]], sec:[[118,40,-10],[8,9,-2]], top:[[0,205,.1],[0,0,0]], mod:[[92,36,-10],[17,9,19]]};
+function setOver(t){ const old=panX; S.over=t; panX=PX*(1-t); pan.position.x=panX; const apart=t<.001;
+  pGround.forEach(m=>m.visible=apart); base.visible=!(S.cmp&&apart); base2.visible=pit.visible=S.cmp&&apart;
+  const dx=(panX-old)/2; controls.target.x+=dx; camera.position.x+=dx;
+  $('#ov').value=Math.round(t*100); $('#ovOut').textContent=Math.round(t*100)+'%'; applyClip(); updateSun(); }
+$('#ov').oninput = e => { stopAll(); setOver(e.target.value/100); };
+let ovAnim=null;
+$('#ovPlay').onclick = () => { if(ovAnim){ ovAnim=null; $('#ovPlay').classList.remove('run'); return; } stopAll(); const to=S.over<.5?1:0; ovAnim={from:S.over,to,t0:clk,dur:reduce?1:6000*Math.abs(to-S.over)+300}; $('#ovPlay').classList.add('run'); };
+const CMPV = [[-56,84,-300],[-56,-10,0]];
+function setCmp(on,keep){ S.cmp=on; pan.visible=on; $('#cmpBtn').setAttribute('aria-pressed',on); $('#cmp').hidden=!on; if(on) closeSpot(); $('#ovSec').hidden=!on; ovAnim=null; $('#ovPlay').classList.remove('run'); if(S.over) setOver(0); base.visible=!on; base2.visible=pit.visible=on; const c=sunL.shadow.camera, k=on?150:82; c.left=c.bottom=-k; c.right=c.top=k; c.updateProjectionMatrix();
+  if(S.mod){ setMod(false); setExplode(0,true); } $('#peelBtn').hidden=!on; applyClip(); updateSun();
+  if(keep) return;
+  if(on){ setCam(new V(...CMPV[0]).sub(new V(...CMPV[1])), new V(...CMPV[1]), S.ex); controls.update(); markView(''); } else setView('iso'); }
+const vo = k => new V(...VIEWS[k][0]).sub(new V(...VIEWS[k][1])), vt = k => new V(...VIEWS[k][1]);
+function markView(k){ [...$('#views').children].forEach(b=>b.classList.toggle('on',b.dataset.v===k)); }
+function setView(k){ if(k==='mod'){ setMod(true); setExplode(.5,true); } else { if(S.mod) { setMod(false); setExplode(0,true); } setCut(k==='sec'?90:0); }
+  setCam(vo(k),vt(k),S.ex); controls.update(); markView(k); }
+$('#views').onclick = e => { const b=e.target.closest('button'); if(!b) return; stopAll(); if(b.id==='cmpBtn') setCmp(!S.cmp); else if(b.id==='peelBtn'){ S.peel=!S.peel; b.setAttribute('aria-pressed',S.peel); applyClip(); } else setView(b.dataset.v); };
+$('#fold').onclick = e => { const s=$('#ctl').classList.toggle('shut'); e.target.setAttribute('aria-expanded',!s); e.target.textContent=s?'Controls +':'Controls −'; };
+
+/* ---------- sun · Madrid 40.4° N, plan north taken as up ---------- */
+const LAT=40.42*D, sun=new V(), COMP=['N','NE','E','SE','S','SW','W','NW'];
+function updateSun(){
+  const H=15*(S.hour-12)*D, d=S.decl*D;
+  const E=-Math.cos(d)*Math.sin(H), N=Math.cos(LAT)*Math.sin(d)-Math.sin(LAT)*Math.cos(d)*Math.cos(H), U=Math.sin(LAT)*Math.sin(d)+Math.cos(LAT)*Math.cos(d)*Math.cos(H);
+  sun.set(E,U,-N).normalize(); const day=clamp(U/.2,0,1), el=Math.asin(U)/D, az=(Math.atan2(E,N)/D+360)%360;
+  const tgt=new V(S.cmp?panX/2:0,10+TY*S.ex,0); sunL.target.position.copy(tgt); sunL.position.copy(tgt).addScaledVector(sun,240);
+  sunL.intensity=2.4*THREE.MathUtils.smoothstep(U,-.02,.2); hemi.intensity=1.5+.6*day;
+  sunMark.visible=U>-.02; sunMark.position.copy(tgt).addScaledVector(sun,150);
+  const dir=sun.clone().negate(); if(dir.y>-.2){ dir.y=-.2; dir.normalize(); }
+  shafts.forEach(b=>{ const pa=b.g.attributes.position, pl=b.lg.attributes.position, ld=b.lg.attributes.lineDistance; const e=[];
+    b.q.forEach((p,i)=>{ const L=Math.min((p.y-b.fy)/-dir.y,b.cap); e[i]=p.clone().addScaledVector(dir,L); pa.setXYZ(i,p.x,p.y,p.z); pa.setXYZ(4+i,e[i].x,e[i].y,e[i].z);
+      pl.setXYZ(i*2,p.x,p.y,p.z); pl.setXYZ(i*2+1,e[i].x,e[i].y,e[i].z); ld.setX(i*2,0); ld.setX(i*2+1,L); });
+    for(let i=0;i<4;i++){ const j=(i+1)%4; pl.setXYZ(8+i*2,e[i].x,e[i].y,e[i].z); pl.setXYZ(9+i*2,e[j].x,e[j].y,e[j].z); ld.setX(8+i*2,0); ld.setX(9+i*2,e[i].distanceTo(e[j])); }
+    pa.needsUpdate=pl.needsUpdate=ld.needsUpdate=true; });
+  rays.visible = oculus.visible = S.beams && U>.03; oculusRay(dir);
+  const hh=Math.floor(S.hour), mm=Math.round((S.hour-hh)*60); $('#tod').value=S.hour; $('#tOut').textContent=`${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;
+  $('#sunread').textContent = U<=0 ? 'Sun below the horizon; the drawing is in full shade.' : `Altitude ${el.toFixed(0)}° · azimuth ${az.toFixed(0)}° ${COMP[Math.round(az/45)%8]}. ` + (el>48 ? 'Sun reaches the court floors.' : el>18 ? 'Courts lit on their upper walls only.' : 'Low sun rakes the crown.');
+  dirty();
+}
+
+/* ---------- animation: exploded-view play, and the narrated tour ---------- */
+function orbitLerp(a,b,u){ const sa=new THREE.Spherical().setFromVector3(a), sb=new THREE.Spherical().setFromVector3(b); let d=sb.theta-sa.theta; d=((d+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
+  return new V().setFromSpherical(new THREE.Spherical(lerp(sa.radius,sb.radius,u), lerp(sa.phi,sb.phi,u), sa.theta+d*u)); }
+const ease = t => t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
+let exAnim=null, tour=null, clk=0, lastNow=0, speed=1;      // clk: animation clock, scaled by the chosen speed
+$('#spd').onclick = e => { const b=e.target.closest('button'); if(!b) return; speed=+b.dataset.s; [...$('#spd').children].forEach(x=>x.setAttribute('aria-pressed',x===b)); };
+function stopAll(){ if(ovAnim){ ovAnim=null; $('#ovPlay').classList.remove('run'); } if(exAnim){ exAnim=null; $('#exPlay').classList.remove('run'); } if(tour) endTour(false); }
+$('#exPlay').onclick = () => { if(exAnim){ stopAll(); return; } stopAll(); const to=S.ex<.5?1:0; exAnim={from:S.ex,to,t0:clk,dur:reduce?1:8000*Math.abs(to-S.ex)+400}; $('#exPlay').classList.add('run'); };
+const mo = [92,36,-10].map((v,i)=>v-[17,9,19][i]);
+const SCENES = [
+ {d:9,  t:'A wheel of concrete', x:'Eighty metres across, four storeys of balconies under a ring of points. The whole building is drawn from one centre.', cam:[[-58,46,104],[0,9,0]], from:[[74,52,96],[0,9,0]]},
+ {d:8,  t:'One slot left open', x:'A stair climbs through the only gap in the ring, between two radial walls, to the first floor. Bridges cross above it.', cam:[[10,17,118],[0,11,0]]},
+ {d:8,  t:'Six in plan', x:'Five courts and the gate, each 24° wide, alternate with six solid wedges round a circular void.', cam:[[0,205,.1],[0,0,0]]},
+ {d:10, t:'Cut through a court', x:'The section runs through a court on one side and a solid wedge on the other. Cut concrete is filled black.', cam:[[118,40,-10],[8,9,-2]], cut:90},
+ {d:9,  t:'The central void', x:'A ribbed dome with an oculus below; three rings of toothed corbels above it; a pleated glass dome at the terrace.', cam:[[74,30,-20],[0,8,0]], cut:90},
+ {d:11, t:'Four layers', x:'Ground works, radial frames, floor slabs and the crown, lifted apart in that order.', cam:[[80,40,104],[0,9,0]], cut:0, ex:1},
+ {d:11, t:'One segment', x:'Twelve degrees of the wheel, extracted: twin frames at its edges and middle, and the crossed beams that tie them under every floor.', cam:[[92,36,-10],[17,9,19]], ex:.5, mod:true},
+ {d:11, t:'The crown at work', x:'A summer day passes over the thorns. Each rhombic shaft admits its own patch of light to the attic gallery.', cam:[[56,40,64],[20,19,23]], ex:0, xray:true, decl:23.44, hour:[7,18.5]},
+ {d:9,  t:'Beside the Pantheon', x:'The same scale, eighteen centuries apart: a rotunda of 43 m under one concrete dome, next to a ring of 80 m built round a void.', cam:[[-56,84,-300],[-56,-10,0]], ex:0, decl:0, hour:[10,10], cmp:true},
+ {d:11, t:'Two sections, one angle', x:'The same wedge opens in both, each from its own centre. Roman mass, graded from black to pale grey, against slender twin frames.', cam:[[40,78,-232],[-56,2,0]], cmp:true, cut:120},
+ {d:12, t:'Laid over each other', x:'Slid onto one centre, the Pantheon fills the inner zone of the Crown, court to court, and its dome rises well above the thorns.', cam:[[112,62,-34],[0,14,0]], cmp:true, cut:120, over:1},
+ {d:9,  t:'One circle, two answers', x:'Both gather everything round a single lit centre: an oculus in one, a glazed void in the other.', cam:[[40,150,-196],[0,14,0]], cmp:true, cut:0, over:1},
+ {d:7,  t:'Crown of Thorns', x:'Fernando Higueras and Antonio Miró, Madrid.', cam:[[74,52,96],[0,9,0]], ex:0, decl:0, hour:[10,10], cut:0},
+];
+const TOTAL = SCENES.reduce((s,c)=>s+c.d,0);
+$('#stCount').textContent = `${SCENES.length} scenes · ${TOTAL} s`;
+function startTour(){ stopAll(); closeSpot(); if(S.cmp) setCmp(false); tour={i:-1,t0:clk,acc:0}; $('#stPlay').classList.add('run'); markView(''); nextScene(); }
+function nextScene(){ const T=tour; T.i++; if(T.i>=SCENES.length){ endTour(true); return; } const sc=SCENES[T.i];
+  if(S.mod !== !!sc.mod){ setMod(!!sc.mod); }
+  if(S.cmp !== !!sc.cmp){ setCmp(!!sc.cmp,true); $('#cmp').hidden=true; }
+  if(sc.xray!==undefined || S.xray){ S.xray=!!sc.xray; applyToggles(); }
+  if(sc.decl!==undefined) setSeason(sc.decl);
+  if(sc.from) setCam(new V(...sc.from[0]).sub(new V(...sc.from[1])), new V(...sc.from[1]), S.ex);
+  const b=camBase(); T.a={o:b.o,t:b.t,ex:sc.mod && T.i && !SCENES[T.i-1].mod ? 0 : S.ex,cut:S.cut,hour:S.hour,over:S.over};
+  if(sc.mod && !SCENES[T.i-1]?.mod){ T.a.o=new V(...mo).multiplyScalar(1.5); T.a.t=new V(17,9,19); }
+  T.b={o:new V(...sc.cam[0]).sub(new V(...sc.cam[1])), t:new V(...sc.cam[1]), ex:sc.ex??T.a.ex, cut:sc.cut??(sc.mod?0:T.a.cut), over:sc.over??(sc.cmp?T.a.over:0)}; T.s0=clk;
+  $('#stTitle').textContent=sc.t; $('#stText').textContent=sc.x; $('#stCount').textContent=`${T.i+1} / ${SCENES.length}`; }
+function endTour(done){ tour=null; if(S.cmp && cur<0) $('#cmp').hidden = S.ex>.04; $('#stPlay').classList.remove('run'); $('#stBar i').style.width='0';
+  if(done){ $('#stTitle').textContent='Play the project'; $('#stText').textContent='Play again, or orbit the model and open the numbered notes.'; $('#stCount').textContent=`${SCENES.length} scenes · ${TOTAL} s`; markView('iso'); } }
+$('#stPlay').onclick = () => tour ? endTour(false) : startTour();
+renderer.domElement.addEventListener('pointerdown',()=>stopAll());
+renderer.domElement.addEventListener('wheel',()=>stopAll(),{passive:true});
+
+
+/* ---------- drawn intersections: a normal/depth pass, then ink wherever two surfaces meet or one hides another ---------- */
+const nShader = (planes,inter,mode=0) => new THREE.ShaderMaterial({clipping:true, clippingPlanes:planes, clipIntersection:inter, side:[THREE.FrontSide,THREE.DoubleSide,THREE.BackSide][mode], polygonOffset:mode===2, polygonOffsetFactor:-.6, polygonOffsetUnits:-2, defines:{MODE:mode},
+  vertexShader:`#include <common>
+#include <clipping_planes_pars_vertex>
+varying vec3 vN; varying float vD;
+void main(){
+  #include <beginnormal_vertex>
+  #include <defaultnormal_vertex>
+  #include <begin_vertex>
+  #include <project_vertex>
+  #include <clipping_planes_vertex>
+  vN = transformedNormal; vD = -mvPosition.z; }`,
+  fragmentShader:`#include <clipping_planes_pars_fragment>
+varying vec3 vN; varying float vD;
+void main(){
+  #include <clipping_planes_fragment>
+  vec3 n = MODE==2 ? vec3(1.) : MODE==3 ? vec3(0.) : normalize(vN)*(gl_FrontFacing?1.:-1.)*.5+.5;
+  gl_FragColor = vec4(n, 10.0/vD); }`});
+const NP = [[nShader(cut,true,0),1],[nShader(cut,true,2),4],[nShader(cut,true,1),5],[nShader(pcuts,true,0),2],[nShader(pcuts,true,2),7],[nShader(pcuts,true,1),6],[nShader([],false,1),3]]; NP.slice(0,3).forEach(p=>clipMats.push(p[0])); NP[6][0].defines.MODE=3; NP[6][0].needsUpdate=true;
+const nTarget = new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType, minFilter:THREE.NearestFilter, magFilter:THREE.NearestFilter, samples:4});
+const eMat = new THREE.ShaderMaterial({transparent:true, depthTest:false, depthWrite:false, uniforms:{t:{value:nTarget.texture}, px:{value:new THREE.Vector2()}},
+  vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`,
+  fragmentShader:`uniform sampler2D t; uniform vec2 px; varying vec2 vUv;
+void main(){ vec4 c=texture2D(t,vUv), r=texture2D(t,vUv+vec2(px.x,0.)), l=texture2D(t,vUv-vec2(px.x,0.)), u=texture2D(t,vUv+vec2(0.,px.y)), d=texture2D(t,vUv-vec2(0.,px.y));
+  float dn = max(distance(c.rgb,r.rgb), distance(c.rgb,u.rgb));
+  float dz = max(2.*c.a-r.a-l.a, 2.*c.a-u.a-d.a) / max(c.a,1e-5) * step(.001, c.r+c.g+c.b);     // the ground plane draws no horizon
+  float e = max(smoothstep(.2,.42,dn), smoothstep(.006,.014,dz));
+  float pc = step(2.9, c.r+c.g+c.b), pn = 0.;                       // heavy outline round every cut (poché) face
+  for(int i=0;i<8;i++){ float a = float(i)*.7854; vec4 q = texture2D(t, vUv+vec2(cos(a),sin(a))*px*1.25); pn = max(pn, step(2.9, q.r+q.g+q.b)); }
+  e = max(e, pn*(1.-pc));
+  gl_FragColor = vec4(vec3(.05), min(e*.78,1.)); }`});
+const eScene = new THREE.Scene(), eCam = new THREE.OrthographicCamera(-1,1,1,-1,0,1); { const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),eMat); q.frustumCulled=false; eScene.add(q); }
+function drawFrame(){
+  renderer.setRenderTarget(null); renderer.setClearColor(0xffffff,1); camera.layers.set(0); renderer.render(scene,camera);
+  const fog=scene.fog; scene.fog=null; renderer.setRenderTarget(nTarget); renderer.setClearColor(0x000000,0); renderer.clear(); renderer.autoClear=false;
+  NP.forEach(([m,l])=>{ if((l===2||l>5) && !pan.visible) return; scene.overrideMaterial=m; camera.layers.set(l); renderer.render(scene,camera); });
+  scene.overrideMaterial=null; scene.fog=fog; camera.layers.set(0); renderer.setRenderTarget(null); renderer.render(eScene,eCam); renderer.autoClear=true;
+}
+
+/* ---------- loop ---------- */
+const tmp=new V();
+function resize(){ const w=stage.clientWidth,h=stage.clientHeight; if(!w||!h) return; renderer.setSize(w,h,false); camera.aspect=w/h; if(w>980) camera.setViewOffset(w,h,-w*.07,0,w,h); else camera.clearViewOffset(); camera.updateProjectionMatrix();
+  const b=renderer.getDrawingBufferSize(new THREE.Vector2()); nTarget.setSize(b.x,b.y); eMat.uniforms.px.value.set(1/b.x,1/b.y); }
+new ResizeObserver(resize).observe(stage); resize();
+function frame(now){
+  clk += Math.min(now-(lastNow||now),500)*speed; lastNow=now;
+  if(exAnim){ const u=clamp((clk-exAnim.t0)/exAnim.dur,0,1); setExplode(lerp(exAnim.from,exAnim.to,ease(u))); if(u>=1){ exAnim=null; $('#exPlay').classList.remove('run'); } }
+  if(ovAnim){ const u=clamp((clk-ovAnim.t0)/ovAnim.dur,0,1); setOver(lerp(ovAnim.from,ovAnim.to,ease(u))); if(u>=1){ ovAnim=null; $('#ovPlay').classList.remove('run'); } }
+  if(tour){ const sc=SCENES[tour.i], el=(clk-tour.s0)/1000, u=ease(clamp(el/(sc.d*.62),0,1)), A=tour.a, B=tour.b;
+    const ex=lerp(A.ex,B.ex,u); if(ex!==S.ex) setExplode(ex,true);
+    if(!S.mod){ const c=lerp(A.cut,B.cut,u); if(Math.abs(c-S.cut)>.2 || (u>=1 && c!==S.cut)) setCut(Math.round(c)); }
+    if(S.cmp){ const ov=lerp(A.over,B.over,u); if(ov!==S.over) setOver(ov); }
+    setCam(orbitLerp(A.o,B.o,u), A.t.clone().lerp(B.t,u), ex);
+    if(sc.hour){ const h=lerp(sc.hour[0],sc.hour[1],clamp(el/sc.d,0,1)); if(Math.abs(h-S.hour)>.04){ S.hour=h; updateSun(); } }
+    const before=SCENES.slice(0,tour.i).reduce((s,c)=>s+c.d,0); $('#stBar i').style.width=(100*(before+Math.min(el,sc.d))/TOTAL).toFixed(2)+'%';
+    if(el>=sc.d) nextScene(); }
+  controls.update();
+  if(S.cmp && S.peel){ tmp.set(panX-camera.position.x,0,-camera.position.z).normalize(); const c=-tmp.x*panX-.3; if(tmp.distanceTo(pcuts[0].normal)>.003 || Math.abs(pcuts[0].constant-c)>.01 || !pcuts[1].normal.equals(pcuts[0].normal)){ pcuts.forEach(p=>{ p.normal.copy(tmp); p.constant=c; }); dirty(); } }
+  drawFrame();
+  const show = S.spots && !S.mod && !tour;
+  if(show){ const w=stage.clientWidth,h=stage.clientHeight;
+    SPOTS.forEach(s=>{ tmp.copy(s.p); tmp.y+=layers[s.l].position.y; if(s.l>3) tmp.x+=panX; tmp.project(camera); const ok=layers[s.l].visible && (s.l<4 || S.cmp) && tmp.z<1 && Math.abs(tmp.x)<1.02 && Math.abs(tmp.y)<1.02; s.el.style.display=ok?'':'none';
+      if(ok) s.el.style.transform=`translate(${((tmp.x+1)/2*w).toFixed(1)}px,${((1-tmp.y)/2*h).toFixed(1)}px)`; }); }
+  spotsEl.style.visibility = show ? '' : 'hidden';
+  requestAnimationFrame(frame);
+}
+/* ---------- systems: a ghost envelope of the crown, each layer lit in its own colour; leader notes on the exploded layers ---------- */
+const SYS = {c:['#FF6A1A','#2F6BFF','#1FBF5B','#8A3FFC'], sub:['Foundations · basement · ribbed dome','Twin concrete frames every 6°','Three floors and the roof terrace','One thorn over every frame']};
+const sysMat = SYS.c.map(c=>{ const m=new THREE.MeshBasicMaterial({color:new THREE.Color(c), ...clip}); clipMats.push(m); return m; });
+const ghostLine = new THREE.LineBasicMaterial({color:0x0d0d0d, transparent:true, opacity:.13, clippingPlanes:cut, clipIntersection:true}); clipMats.push(ghostLine);
+const sysItems = []; for(let i=0;i<4;i++) layers[i].traverse(o=>{ if(o!==layers[i] && o.material) sysItems.push({o,i,mat:o.material,mask:o.layers.mask,vis:o.visible,cast:o.castShadow}); });
+S.sys = null; S.lead = false; let sysBeams = true, sysTimer = null;
+function setSys(v){
+  const was = S.sys!==null, on = v!==null; S.sys = v;
+  if(on && !was){ sysBeams=S.beams; S.beams=false; closeSpot(); } if(!on && was) S.beams=sysBeams;
+  sysItems.forEach(it=>{ const o=it.o, m=it.mat, lit = v===-1 || v===it.i;
+    if(!on){ o.material=m; o.layers.mask=it.mask; o.visible=it.vis; o.castShadow=it.cast; return; }
+    if(m===M.terrain){ o.visible=false; return; }
+    if(o.isLineSegments){ o.material = lit ? m : ghostLine; return; }
+    if(m===M.glass || m===rayFill || (m.isMeshBasicMaterial && m.side===THREE.BackSide)){ o.visible = lit && it.vis && m!==rayFill; return; }
+    o.visible = lit && it.vis; o.material = sysMat[it.i]; o.castShadow = false; });
+  $('#sysBtn').setAttribute('aria-pressed', on); applyToggles(); if(on) spotsEl.style.display='none';
+}
+function playSys(){ clearTimeout(sysTimer); const seq=[4,0,1,2,3,-1]; let k=0; const step=()=>{ setSys(seq[k]); if(++k<seq.length) sysTimer=setTimeout(step,1500); }; step(); }
+$('#sysBtn').addEventListener('click', e=>{ e.stopPropagation(); stopAll(); if(S.sys!==null){ clearTimeout(sysTimer); setSys(null); } else playSys(); });
+const leadEl = $('#lead'), leadSvg = leadEl.querySelector('svg'), leadTx = [], leadP = new V();
+const LA = [[R.g,330,.5],[R.b,330,F2],[R.b,334,F3],[R.mid,330,APEX]];
+LNAMES.forEach((n,i)=>{ const d=document.createElement('div'); d.innerHTML=`<i style="background:${SYS.c[i]}"></i><b>0${i+1}</b>${n}<span>${SYS.sub[i]}</span>`; leadEl.append(d); leadTx.push(d); });
+function leads(){
+  const show = !tour && $('#info').hidden && (S.sys!==null || S.lead || (S.ex>.6 && !S.mod && !S.cmp));
+  leadEl.style.display = show ? '' : 'none'; leadEl.classList.toggle('sys', S.sys!==null);
+  if(show){ const w=stage.clientWidth, h=stage.clientHeight; let svg='';
+    const pts = LA.map(([r,a0,y],i)=>{ let best=null; for(let a=0;a<360;a+=4){ leadP.copy(P(r,a,y)); leadP.y+=layers[i].position.y; leadP.project(camera); if(leadP.z<1 && (!best || leadP.x>best.x)) best={x:leadP.x,y:leadP.y}; } return best||{x:2,y:2}; });
+    const X = Math.min(Math.max(...pts.map(p=>(p.x+1)/2*w))+56, w-250);
+    LA.forEach((q,i)=>{ const x=(pts[i].x+1)/2*w, yy=(1-pts[i].y)/2*h, ok=layers[i].visible && Math.abs(pts[i].y)<1, d=leadTx[i];
+      d.style.display=ok?'':'none'; d.style.left=X+'px'; d.style.top=yy+'px'; d.classList.toggle('off', S.sys===4 || (S.sys!==null && S.sys>=0 && S.sys<4 && S.sys!==i));
+      if(ok) svg+=`<circle cx="${x.toFixed(1)}" cy="${yy.toFixed(1)}" r="3"/><path d="M${x.toFixed(1)} ${yy.toFixed(1)}H${(X-12).toFixed(1)}"/>`; });
+    leadSvg.innerHTML = svg; }
+  requestAnimationFrame(leads);
+}
+requestAnimationFrame(leads);
+window.crown = {setSys, playSys, setExplode, setView, setCam, setCut, setMod, setCmp, setOver, S, V, camera, controls, layers,
+  clean:on=>{ ['#title','#views','#ctl','#story'].forEach(s=>$(s).style.visibility=on?'hidden':''); S.spots=!on; applyToggles(); }};
+applyClip(); setView('iso'); applyToggles(); statusEl.remove(); requestAnimationFrame(frame);
+}
+</script>
+<noscript><p style="position:fixed;inset:auto 0 50% 0;text-align:center">This model needs JavaScript and WebGL.</p></noscript>
+<style>
+#miaws-cinta{position:fixed;left:16px;bottom:16px;z-index:2147483000;display:flex;align-items:center;
+  gap:10px;background:rgba(17,17,17,.92);color:#FFFFFF;border-radius:999px;padding:9px 9px 9px 16px;
+  font:400 13px/1 ui-sans-serif,-apple-system,"Helvetica Neue",sans-serif;
+  box-shadow:0 6px 24px rgba(0,0,0,.28);backdrop-filter:blur(8px)}
+#miaws-cinta b{font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:11px}
+#miaws-cinta span{color:#9A9A9A}
+#miaws-cinta a{background:#E50DE5;color:#0A0A0A;text-decoration:none;font-weight:700;
+  border-radius:999px;padding:8px 15px;white-space:nowrap}
+#miaws-cinta a:hover{filter:brightness(1.08)}
+@media (max-width:620px){#miaws-cinta span{display:none}#miaws-cinta{left:10px;bottom:10px}}
+</style>
+<div id="miaws-cinta"><b>miaws</b><span>Foundations &middot; ETSAM UPM</span><a href="https://miaws.com/apply" target="_blank" rel="noopener">Apply</a></div>
+</body>
+</html>
