@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generative architectural brush · MIAWS Foundations</title>
+<meta name="description" content="Three brushes draw rooms, service bars and walkways. Freeze the drawing to survey it as a plan, take it apart and export the sheet. MIAWS Foundations.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
+<style>:root{--canvas:#FFFFFF;--night:#0A0A0A;--ink-soft:#3A3A3A;--ink-muted:#6E6E6E;--hair:#DCDCDC;--lav:#C4B4EE;--lav-wash:#F0EDF7;--magenta:#E50DE5;--on-magenta:#0A0A0A;--artifact-bg-lime:#C9F096;--artifact-bg-blue:#B6C0E0;--artifact-bg-pink:#F4C3D0;--artifact-bg-sand:#EADCB8;--artifact-bg-lilac:#D5C4F0;}</style>
+<style>
+body.fz #hint{display:none}
+#freeze{background:var(--magenta);color:var(--on-magenta);border-color:var(--magenta);font-weight:700;min-width:74px}
+#brush button+button{border-left:0} #segm[aria-pressed=true]{background:var(--ink);color:var(--canvas)}
+#bar{border-radius:0!important;box-shadow:none!important} #bar button, #bar .mode button:first-child, #bar .mode button:last-child, #bar .sw{border-radius:0!important}
+.lb{font:700 11px var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--ink)}
+body.noui #bar, body.noui #hint, body.noui #layers{display:none!important}
+#back, #apart, #segm{display:none} body.fz #back, body.fz #apart, body.fz #segm{display:inline-block} body.fz #freeze{display:none}
+#layers{display:none;position:fixed;left:12px;top:86px;z-index:6;background:var(--canvas);border:1px solid var(--night);padding:10px 12px 8px;font:500 12px/1 var(--body);color:var(--night)} body.fz #layers{display:block}
+#layers b{display:block;font:700 10px var(--body);letter-spacing:.14em;text-transform:uppercase;margin-bottom:8px} #layers label{display:flex;align-items:center;gap:7px;padding:3px 0;font-size:12px;color:var(--night);cursor:pointer} #layers input{accent-color:var(--night);margin:0}
+body.pet #layers{display:none!important}
+#more{display:none}
+body.pet #bar{left:8px;right:auto;top:0;bottom:auto;align-content:flex-start;transform:none;transform-origin:0 0;max-width:none;width:388px;padding:6px;gap:5px;flex-wrap:wrap;justify-content:flex-start;border:1px solid var(--night);background:var(--canvas);backdrop-filter:none;-webkit-backdrop-filter:none}
+body.pet #bar > *{display:none!important} body.pet #bar > .seg:has(#brush){display:flex!important;order:1} body.pet #bar > #geo{display:flex!important;order:1} body.pet #bar #freeze{display:inline-block!important;order:4} body.pet #bar #segm{display:inline-block!important;order:5} body.pet #bar > .mode{display:flex!important;order:6} body.pet #bar #back{display:inline-block!important;order:7}
+body.pet #bar button{font:600 13px var(--body);padding:6px 7px} body.pet #bar #freeze{min-width:0;padding:6px 10px} body.pet #bar .lb{font-size:11px}
+body.pet:not(.fz) #bar #segm, body.pet:not(.fz) #bar #back, body.pet.fz #bar #freeze, body.pet.fz #bar #brush, body.pet.fz #bar #geo{opacity:.3;pointer-events:none}
+@media (max-width:640px){
+body:not(.pet) #bar{left:8px;right:auto;top:auto;bottom:8px;transform:none;transform-origin:0 0;max-width:none;width:min(388px, calc(100vw - 16px));padding:6px;gap:5px;flex-wrap:wrap;justify-content:flex-start;border:1px solid var(--night);background:var(--canvas);backdrop-filter:none;-webkit-backdrop-filter:none}
+body:not(.pet) #bar > *{display:none!important} body:not(.pet) #bar > .seg:has(#brush){display:flex!important;order:1} body:not(.pet) #bar > #geo{display:flex!important;order:1} body:not(.pet) #bar #freeze{display:inline-block!important;order:4} body:not(.pet) #bar #segm{display:inline-block!important;order:5} body:not(.pet) #bar > .mode{display:flex!important;order:6} body:not(.pet) #bar #back{display:inline-block!important;order:7}
+body:not(.pet) #bar button{font:600 13px var(--body);padding:6px 7px} body:not(.pet) #bar #freeze{min-width:0;padding:6px 10px} body:not(.pet) #bar .lb{font-size:11px}
+body:not(.pet):not(.fz) #bar #segm, body:not(.pet):not(.fz) #bar #back, body:not(.pet).fz #bar #freeze, body:not(.pet).fz #bar #brush, body:not(.pet).fz #bar #geo{opacity:.3;pointer-events:none}
+body:not(.pet) #bar > label{display:flex!important;order:2;flex:1 1 30%;font-size:11px;gap:4px;min-width:0} body:not(.pet) #bar > label input{width:100%;min-width:0;flex:1}
+body:not(.pet) #bar #more{display:inline-block!important;order:3}
+body.more:not(.pet) #bar #themes{display:flex!important;order:8;flex:0 0 100%} body.more:not(.pet) #bar #undo, body.more:not(.pet) #bar #clear, body.more:not(.pet) #bar #pdf, body.more:not(.pet) #bar #png{display:inline-block!important;order:9} body.more.fz:not(.pet) #bar #apart{display:inline-block!important;order:9}
+body:not(.more) #layers{display:none!important} #layers{top:112px;max-height:46vh;overflow:auto}
+}
+#cur{position:fixed;left:-40px;top:-40px;width:24px;height:24px;margin:-12px 0 0 -12px;border:3px solid var(--night);border-radius:50%;background:var(--canvas);z-index:99;pointer-events:none}
+#hoja{display:none}
+#paper{display:none} body.fz #paper{display:flex} body:not(.fz) #bar > #paper{display:none!important} body.pet.fz #bar > #paper{display:flex!important;order:8} body:not(.pet).fz #bar > #paper{display:flex!important;order:8}
+#apart{display:none!important} body.fz #bar > #mode{display:none!important}
+@media (min-width:641px){body:not(.pet) #bar{gap:8px 10px} body:not(.pet) #bar input[type=range]{width:78px}}
+#aviso{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:8;max-width:min(420px, calc(100vw - 32px));background:var(--canvas);color:var(--night);border:1px solid var(--night);padding:7px 11px;font:500 12px/1.35 var(--body);opacity:0;transition:opacity .25s;pointer-events:none;text-align:center} #aviso.on{opacity:1}
+@media (max-width:640px){#aviso{bottom:140px}}
+@media print{#bar,#hint,#layers,#miaws-cinta,#autor,canvas{display:none!important} html,body{background:var(--canvas)!important;height:auto!important;overflow:visible!important} #hoja{display:block} #hoja svg{display:block;width:100vw;height:auto;max-height:100vh}}
+</style>
+<style>
+/* Full-screen canvas over a single-hue gradient; floating toolbar at the bottom. */
+:root{
+  --mid:var(--artifact-bg-lime); --edge:color-mix(in srgb,var(--mid) 71%,var(--night));
+  --ink:var(--night); --panel:var(--canvas); --line:var(--hair); --muted:var(--ink-muted); --accent:var(--night);
+  --display:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --body:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:linear-gradient(180deg,var(--edge) 0%,var(--mid) 24%,var(--mid) 66%,var(--edge) 100%);color:var(--ink);font-family:var(--body);overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
+#hint{position:fixed;top:22px;left:0;right:0;text-align:center;pointer-events:none;transition:opacity .5s;padding:0 16px}
+#hint h1{font-family:var(--display);font-weight:700;font-size:clamp(20px,3.2vw,30px);margin:0 0 4px;letter-spacing:-.01em;text-wrap:balance}
+#hint p{margin:0;color:var(--muted);font-size:14px}
+#hint.off{opacity:0}
+#bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);
+  background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid var(--line);border-radius:16px;padding:9px 12px;
+  display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center;box-shadow:none}
+.seg{display:flex;gap:6px;align-items:center}
+button{font:500 13px var(--body);color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:9px;padding:7px 11px;cursor:pointer;white-space:nowrap}
+button:hover{background:var(--line)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mode{gap:0}
+.mode button{border-radius:0}
+.mode button:first-child{border-radius:9px 0 0 9px}
+.mode button:last-child{border-radius:0 9px 9px 0;border-left:0}
+.mode button[aria-pressed="true"]{background:var(--ink);color:var(--canvas)}
+.sw{width:24px;height:24px;border-radius:50%;padding:0;border:1px solid var(--ink-muted)}
+.sw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--canvas),0 0 0 4px var(--ink)}
+label{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
+input[type=range]{width:96px;accent-color:var(--accent)}
+@media (max-width:520px){ #bar{bottom:8px} input[type=range]{width:76px} }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Drawing canvas"></canvas>
+<div id="hint"><h1>Pick a brush and draw</h1><p>Start with Served: the main rooms. Servant adds baths, kitchens, stores and plant rooms along a Served edge. Connector joins them with walkways. Print turns the drawing into a plan.</p></div>
+
+<div id="bar">
+  <div class="seg mode" id="mode" role="group" aria-label="Mode"><button data-v="1" aria-pressed="true" title="Walls, openings and furniture">Detailed</button><button data-v="0" aria-pressed="false">Abstract</button></div>
+  <div class="seg" id="themes" role="group" aria-label="Background colour"></div>
+  <div class="seg"><span class="lb">Brush</span><div class="seg mode" id="brush" role="group" aria-label="Brush"><button data-m="served" aria-pressed="true">Served</button><button data-m="servant" aria-pressed="false">Servant</button><button data-m="connect" aria-pressed="false">Connector</button></div></div>
+  <div class="seg mode" id="geo" role="group" aria-label="Geometry"><button data-g="free" aria-pressed="true" title="Organic pieces, as the hand goes">Free</button><button data-g="ortho" aria-pressed="false" title="Pieces squared to the axes of the stroke">Ortho</button></div>
+  <label for="size">Size <input type="range" id="size" min="40" max="180" value="48"></label>
+  <label for="dens">Density <input type="range" id="dens" min="12" max="200" value="100"></label>
+  <button id="undo" title="Ctrl+Z">Undo</button>
+  <button id="clear">Clear all</button>
+  <button id="freeze" title="Print the drawing as a plan">Print</button>
+  <button id="back" title="Back to the drawing" aria-label="Back to the drawing">&larr; Back</button>
+  <button id="segm">Segment</button>
+  <button id="apart">Take apart</button>
+  <div class="seg mode" id="paper" role="group" aria-label="Paper size"><button data-p="A1" aria-pressed="false">A1</button><button data-p="A2" aria-pressed="false">A2</button><button data-p="A3" aria-pressed="true">A3</button><button data-p="A4" aria-pressed="false">A4</button></div>
+  <button id="pdf">PDF</button>
+  <button id="png">PNG</button>
+  <button id="more" aria-expanded="false" title="More tools">More</button>
+</div>
+
+<script>
+(() => {
+const tkv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+if (/vt=1/.test(location.search)){ let VT = 1000; window.__vt = 1; performance.now = () => VT; window.__tick = d => { VT += d; }; }
+{ const q = new URLSearchParams(location.search).get('seed'); if (q){ let s = +q; window.__reseed = v => { s = v; }; Math.random = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; } }
+const $ = id => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d');
+const mk = () => { const c=document.createElement('canvas'); return [c,c.getContext('2d')]; };
+let [mC,M]=mk(), [tC,T]=mk(), [iC,I]=mk(), [xC,X]=mk();   // mass mask, tints, ink, scratch
+let [bC,B]=mk();                                              // thin linear walls, kept apart so they stay a single wall
+let [dC,D]=mk(), [nC,N]=mk(), [e1C,E1]=mk(), [e2C,E2]=mk(); // interior (floors, furniture, partitions), facade openings, erosions
+let W=0, H=0, dpr=1, dirty=true;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const mixC = (a, b, t) => { const hx = c => { c = c.replace('#', ''); if (c.length === 3) c = c.replace(/./g, '$&$&'); return [0, 2, 4].map(i => parseInt(c.substr(i, 2), 16)); }, A = hx(a), B = hx(b); return '#' + A.map((v, i) => Math.round(v + (B[i]-v)*t).toString(16).padStart(2, '0')).join(''); };
+const THEMES = [['Lime', 'lime', false], ['Blue', 'blue', true], ['Pink', 'pink', false], ['Sand', 'sand', true], ['Lilac', 'lilac', false]].map(([n, k, hatch]) => { const mid = tkv('--artifact-bg-' + k); return { n, mid, tint:mixC(mid, tkv('--canvas'), .45), tl:mixC(mid, tkv('--night'), .34), hatch }; });
+const S = { th:0, size:48, dens:1, plan:true, geo:'free' };
+let TW = 8, WK = 1, KL = 1; const FLOOR = tkv('--canvas');
+function walls(){ WK = .68; KL = Math.max(.75, WK); TW = (1.3+1+1)*KL + (2.6+2.3)*WK; }   // wall build-up follows the brush size                            // wall thickness and floor colour
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const INK = tkv('--night');
+
+const R = (a=1,b) => b===undefined ? Math.random()*a : a+Math.random()*(b-a);
+const pick = a => a[(Math.random()*a.length)|0];
+const out = t => 1-Math.pow(1-t,3);
+const back = t => { const c=1.70158, u=t-1; return 1+(c+1)*u*u*u+c*u*u; };
+
+/* ---------- paint one element on its layer (s = scale 0..1) ---------- */
+function ngon(g, r, n){ g.beginPath(); if(!n) g.arc(0,0,r,0,7); else { for(let i=0;i<n;i++){ const a=i*Math.PI*2/n; g.lineTo(Math.cos(a)*r,Math.sin(a)*r); } g.closePath(); } }
+function paint(g, e, s){
+  if(s<=0) return;
+  g.save();
+  if(e.k==='seg'){
+    g.strokeStyle=INK; g.lineWidth=1.1; g.setLineDash([9,4,1.5,4]); g.lineDashOffset=-e.off;
+    g.beginPath(); g.moveTo(e.x0,e.y0); g.lineTo(e.x1,e.y1); g.stroke(); g.restore(); return;
+  }
+  g.translate(e.x,e.y); g.rotate(e.rot||0); g.scale(s,s);
+  switch(e.k){
+    case 'poly':
+      if(e.sub) g.globalCompositeOperation='destination-out';
+      g.fillStyle=INK; g.beginPath(); e.pts.forEach(p=>g.lineTo(p[0],p[1])); g.closePath(); g.fill(); break;
+    case 'circ':
+      if(e.sub) g.globalCompositeOperation='destination-out';
+      g.fillStyle=INK; g.beginPath(); g.arc(0,0,e.r,0,7); g.fill(); break;
+    case 'tint': {
+      const th=THEMES[S.th];
+      ngon(g,e.r,e.n); g.globalAlpha=.62; g.fillStyle=th.tint; g.fill(); g.globalAlpha=1;
+      if(th.hatch && e.h){ g.save(); g.clip(); g.rotate(-(e.rot||0)); g.strokeStyle=th.tl; g.globalAlpha=.7; g.lineWidth=.6; g.beginPath();
+        for(let d=-e.r*2; d<e.r*2; d+=3.2){ g.moveTo(d-e.r,e.r); g.lineTo(d+e.r,-e.r); } g.stroke(); g.restore(); }
+      ngon(g,e.r,e.n); g.strokeStyle=th.tl; g.lineWidth=.9/s; g.stroke(); break; }
+    case 'dot': g.fillStyle=INK; g.beginPath(); g.arc(0,0,e.r,0,7); g.fill(); break;
+    case 'ring': g.strokeStyle=INK; g.lineWidth=.8/s; g.beginPath(); g.arc(0,0,e.r,0,7); g.stroke(); break;
+    case 'dash': g.strokeStyle=INK; g.lineWidth=1/s; g.setLineDash([7/s,3/s,1.5/s,3/s]); g.beginPath(); g.arc(0,0,e.r,0,7); g.stroke(); break;
+    case 'zone': {
+      if(e.v===3){ g.fillStyle=SVF; g.fillRect(-e.w/2,-e.h/2,e.w,e.h); }
+      const m=Math.max(e.w,e.h); g.save(); g.beginPath(); g.rect(-e.w/2,-e.h/2,e.w,e.h); g.clip();
+      g.strokeStyle=INK; g.globalAlpha=.42; g.lineWidth=.55; g.beginPath();
+      if(e.v===0) for(let d=-m;d<=m;d+=7){ g.moveTo(d,-m); g.lineTo(d,m); g.moveTo(-m,d); g.lineTo(m,d); }
+      else if(e.v===1 || e.v===3) for(let d=-2*m;d<=2*m;d+=4.5){ g.moveTo(d-m,m); g.lineTo(d+m,-m); }
+      else for(let d=-m;d<=m;d+=5){ g.moveTo(-m,d); g.lineTo(m,d); }
+      g.stroke(); g.restore(); g.globalAlpha=.6; g.strokeStyle=INK; g.lineWidth=.6; g.strokeRect(-e.w/2,-e.h/2,e.w,e.h); break; }
+    case 'furn': furn(g,e.v,e.u); break;
+    case 'part': {
+      const segs = e.g<0 ? [[0,e.len]] : [[0,e.g],[e.g+e.dw,e.len]];
+      for(const [w,c] of [[4.8*KL,INK],[2.4*KL,FLOOR]]){ g.strokeStyle=c; g.lineWidth=w; g.lineCap='butt'; g.beginPath(); segs.forEach(q=>{ g.moveTo(q[0],0); g.lineTo(q[1],0); }); g.stroke(); }
+      if(e.g>=0) swing(g,e.g,e.dw,e.sd); break; }
+    case 'swing': swing(g,e.g,e.dw,1); break;
+    case 'win':
+      g.fillStyle=FLOOR; g.fillRect(e.a,-3,e.wl,TW+6); g.strokeStyle=INK; g.lineWidth=1.3; g.lineCap='butt'; g.beginPath();
+      g.moveTo(e.a,0); g.lineTo(e.a,TW); g.moveTo(e.a+e.wl,0); g.lineTo(e.a+e.wl,TW); g.stroke();
+      if(e.v===0){ g.lineWidth=.7; g.beginPath(); for(const y of [.9,TW/2,TW-.9]){ g.moveTo(e.a,y); g.lineTo(e.a+e.wl,y); } g.stroke(); }
+      break;
+    case 'tick': g.strokeStyle=INK; g.lineWidth=2.2; g.beginPath(); g.moveTo(-e.r,0); g.lineTo(e.r,0); g.stroke(); break;
+  }
+  g.restore();
+}
+function swing(g,x,dw,sd){            // door leaf and swing arc
+  g.strokeStyle=INK; g.lineCap='butt'; g.lineWidth=1.4; g.beginPath(); g.moveTo(x,0); g.lineTo(x,sd*dw); g.stroke();
+  g.lineWidth=.6; g.beginPath(); if(sd>0) g.arc(x,0,dw,0,Math.PI/2); else g.arc(x,0,dw,-Math.PI/2,0); g.stroke();
+}
+function furn(g,v,u){                 // furniture in plan view
+  g.fillStyle=FLOOR; g.strokeStyle=INK; g.lineWidth=.9; g.lineJoin='round';
+  const box=(x,y,w,h)=>{ g.fillRect(x*u,y*u,w*u,h*u); g.strokeRect(x*u,y*u,w*u,h*u); };
+  const circ=(x,y,r,f)=>{ g.beginPath(); g.arc(x*u,y*u,r*u,0,7); if(f) g.fill(); g.stroke(); };
+  const oval=(x,y,a,b,f)=>{ g.beginPath(); g.ellipse(x*u,y*u,a*u,b*u,0,0,7); if(f) g.fill(); g.stroke(); };
+  const line=(...p)=>{ g.beginPath(); for(let i=0;i<p.length;i+=2) g.lineTo(p[i]*u,p[i+1]*u); g.stroke(); };
+  switch(v){
+    case 0: box(-.65,-.85,1.3,1.7); box(-.55,-.75,.5,.3); box(.05,-.75,.5,.3); line(-.65,-.3,.65,-.3); line(.15,-.3,.65,.15); break;          // bed
+    case 1: for(let i=0;i<4;i++){ const a=i*Math.PI/2; box(Math.cos(a)*.7-.14,Math.sin(a)*.7-.14,.28,.28); } circ(0,0,.48,1); break;         // round table
+    case 2: for(let i=-1;i<=1;i++){ box(i*.5-.13,-.62,.26,.26); box(i*.5-.13,.36,.26,.26); } box(-.8,-.38,1.6,.76); break;                  // long table
+    case 3: box(-.8,-.35,1.6,.7); box(-.8,-.35,1.6,.18); box(-.8,-.17,.18,.52); box(.62,-.17,.18,.52); box(-.4,.62,.8,.4); break;           // sofa and coffee table
+    case 4: box(-.7,-.33,1.4,.66); oval(0,0,.58,.23,0); circ(.42,0,.04,0); break;                                                             // bathtub
+    case 5: box(-.6,-.3,.5,.2); oval(-.35,.1,.2,.26,1); box(.15,-.3,.5,.4); circ(.4,-.1,.13,0); break;                                        // toilet and basin
+    case 6: box(-1,-.25,2,.5); for(let i=0;i<4;i++) circ(-.75+(i%2)*.3,-.1+(i>>1)*.2,.07,0); box(.3,-.17,.5,.34); line(.55,-.17,.55,.17); break; // kitchen
+    case 7: box(-.5,-1,1,2); for(let y=-.8;y<.95;y+=.2) line(-.5,y,.5,y); line(0,.85,0,-.8); line(-.12,-.62,0,-.8,.12,-.62); break;          // stairs
+    case 8: box(-.55,-.55,1.1,1.1); line(-.55,-.55,.55,.55); line(.55,-.55,-.55,.55); break;                                                  // void
+    case 9: g.fillStyle=INK; for(let i=-1;i<=1;i++) g.fillRect((i*1.1-.1)*u,-.1*u,.2*u,.2*u); break;                                           // columns
+    case 10: circ(0,0,.3,1); for(let i=0;i<6;i++){ const a=i*Math.PI/3; line(0,0,Math.cos(a)*.3,Math.sin(a)*.3); } break;                     // plant
+    case 11: box(-.9,-.22,1.8,.44); for(let x=-.6;x<.9;x+=.3) line(x,-.22,x,.22); break;                                                   // store: shelving
+    case 12: box(-.6,-.6,1.2,1.2); circ(0,0,.36,0); line(-.6,0,-.95,0); line(.6,0,.95,0); line(0,-.6,0,-.95); break;                       // plant room: a machine and its ducts
+    case 13: box(-.45,-.35,.9,.7); oval(0,0,.25,.17,0); box(.55,-.35,.32,.7); line(.55,0,.87,0); break;                                    // cleaning: sink and locker
+  }
+}
+const apply = (e,s) => { paint(layer(e),e,s); if(e.L==='m' && e.sub) paint(B,e,s); };   // bites also cut the thin walls
+const layer = e => e.L==='m' ? M : e.L==='b' ? B : e.L==='t' ? T : e.L==='d' ? D : e.L==='n' ? N : I;
+
+/* ---------- per-stroke record (allows undo and resize) ---------- */
+let strokes=[], els=[], st=null, occZ=[], occF=[];
+function free(list,p,d){ for(const q of list) if(Math.hypot(q[0]-p[0],q[1]-p[1])<d) return false; list.push(p); return true; }
+function rec(e){
+  e.fm=S.mode; if(GEN) e.delay=(e.delay||0)+GD; st.rec.push(e);
+  if(window.__ev) window.__ev.push([e.k, e.L, performance.now()+(e.delay||0), e.sub?1:0, S.mode]);
+  if(e.k==='seg' || reduce){ apply(e,1); dirty=true; return; }
+  e.t0=performance.now()+(e.delay||0); e.dur=e.dur||380; els.push(e);
+}
+function replay(){
+  [M,B,T,I,D,N].forEach(g=>{ g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,mC.width,mC.height); g.setTransform(dpr,0,0,dpr,0,0); });
+  els=[]; for(const s of strokes) for(const e of s) apply(e,1); dirty=true;
+}
+
+/* ---------- the brush: what gets placed at each step ---------- */
+function quad(w,h){
+  const p=[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]];
+  if(Math.random()<.4){ const c=pick(p); c[0]*=R(.45,.9); c[1]*=R(.55,1); }      // one corner pushed in
+  if(Math.random()<.25){ const c=pick(p); c[0]*=R(1.05,1.35); }                   // or stretched
+  return p;
+}
+function step(x,y,a){
+  if(S.mode==='connect') return connectStep(x,y,a);
+  const sz=S.size*(S.mode==='servant'?.62:1)*GS, off=d=>[x-Math.sin(a)*d, y+Math.cos(a)*d], side=pick([-1,1]);
+  // main block
+  const SVT=S.mode==='servant', ORT=st.geo==='ortho', AX=st.ax?Math.PI/2:0, NB=SVT?nearBlock(x,y):null, rot=SVT?(NB?NB.rot:ORT?AX:a):ORT?AX:a+pick([0,0,0,Math.PI/2])+R(-.3,.3), w=SVT?sz*1.9:ORT?Math.max(8,S.size*1.28/S.dens)*GS:sz*R(1.3,3.3), h=SVT?sz*1.3:ORT?sz*1.5:sz*R(.7,2), c=SVT?snapPt(NB,x,y,w,h):ORT?[x,y]:off(R(-.7,.7)*sz), pts=SVT||ORT?[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]]:quad(w,h);
+  if(SVT && !NB && !GEN) return;   // a servant room only grows against a served one
+  rec({L:'m',k:'poly',x:c[0],y:c[1],rot,pts,dur:420});
+  if(S.mode==='servant') rec({L:'d',k:'zone',x:c[0],y:c[1],rot,w:w*.94,h:h*.94,v:3,delay:120,dur:300});
+  const world=p=>[c[0]+p[0]*Math.cos(rot)-p[1]*Math.sin(rot), c[1]+p[0]*Math.sin(rot)+p[1]*Math.cos(rot)];
+  // round bites at corners and notches along edges
+  if(!SVT && !ORT && Math.random()<.6){ const q=world(pick(pts)); rec({L:'m',k:'circ',sub:1,x:q[0],y:q[1],r:sz*R(.14,.36),delay:260,dur:320}); }
+  if(!SVT && !ORT && Math.random()<.3){ const i=(R(4))|0, p1=pts[i], p2=pts[(i+1)%4], u=R(.25,.75), q=world([p1[0]+(p2[0]-p1[0])*u, p1[1]+(p2[1]-p1[1])*u]);
+    rec({L:'m',k:'poly',sub:1,x:q[0],y:q[1],rot,pts:quad(sz*R(.25,.5),sz*R(.25,.5)),delay:260,dur:300}); }
+  // long thin bars, like corridors
+  if(false){ const q=off(side*sz*R(.8,2));
+    rec({L:'b',k:'poly',x:q[0],y:q[1],rot:a+pick([0,Math.PI/2,Math.PI/4,-Math.PI/4])+R(-.12,.12),pts:quad(sz*R(2.2,4.6),sz*R(.16,.34)),delay:120,dur:460}); }
+  // bays: large round bites
+  if(!SVT && !ORT && Math.random()<.1){ const q=off(-side*sz*R(1.3,2.1)); rec({L:'m',k:'circ',sub:1,x:q[0],y:q[1],r:sz*R(.55,1.05),delay:200,dur:420}); }
+  // tinted shapes: circles and polygons in the background hue
+  if(!ORT && Math.random()<.2){ const q=off(side*sz*R(.3,2.2)); if(Math.min(q[0],W-q[0])>sz*1.25+48)
+    rec({L:'t',k:'tint',x:q[0],y:q[1],rot:R(6.3),r:sz*R(.45,1.25),n:pick([0,0,6,8,10]),h:Math.random()<.7,delay:180,dur:520}); }
+  // --- plan details: hatched floors, furniture, partitions with doors, windows and facade openings
+  const edge=i=>{ const p1=world(pts[i]), p2=world(pts[(i+1)%4]); return {x:p1[0],y:p1[1],rot:Math.atan2(p2[1]-p1[1],p2[0]-p1[0]),len:Math.hypot(p2[0]-p1[0],p2[1]-p1[1])}; };
+  const dw=clamp(sz*.5,13,24), u=clamp(sz*.55,12,36);
+  if(!SVT && Math.random()<.14 && free(occZ,c,sz*1.5)) rec({L:'d',k:'zone',x:c[0],y:c[1],rot,w:w*R(.5,.9),h:h*R(.55,.95),v:pick([0,2]),delay:200,dur:400});
+  for(let i=0,n=Math.round(clamp(sz/30,1,6));i<n;i++){               // more pieces the larger the brush, spread across the block
+    const q=i?world([R(-.4,.4)*w,R(-.4,.4)*h]):c;
+    if(Math.random()<.55 && free(occF,q,u*2.2)) rec({L:'d',k:'furn',x:q[0],y:q[1],rot:rot+pick([0,Math.PI/2,Math.PI,-Math.PI/2]),v:SVT?pick([4,5,6,11,12,13]):pick([0,1,2,3,0,1,2,3,10,9,7]),u,delay:320+i*60,dur:420}); }
+  if(Math.random()<.4){ const ed=edge((R(4))|0); if(ed.len>sz*.9){ const door=ed.len>dw*2.3;
+    rec({L:'d',k:'part',...ed,g:door?R(dw*.4,ed.len-dw*1.4):-1,dw,sd:pick([-1,1]),delay:380,dur:420}); } }
+  for(let i=0;i<4;i++) if(Math.random()<.6){                       // openings on all four sides; only visible where there is an outer wall
+    const ed=edge(i), v=pick([0,0,1,1,2,2]), wl=v===2?dw:Math.min(ed.len*.55,sz*R(.45,.95));
+    if(wl>8 && ed.len>wl*1.4){ const a=R(ed.len*.12,ed.len*.88-wl);
+      rec({L:'n',k:'win',...ed,a,wl,v,delay:420,dur:360}); if(v===2) rec({L:'d',k:'swing',...ed,g:a,dw,delay:480,dur:360}); } }
+  // ink: dots, rings, dashed circles and ticks
+  if(false) for(let i=0,n=1+(Math.random()<.4);i<n;i++){ const q=off(R(-1.3,1.3)*sz); rec({L:'i',k:'dot',x:q[0]+R(-.5,.5)*sz,y:q[1]+R(-.5,.5)*sz,r:R(1,1.9),delay:R(300),dur:260}); }
+  if(Math.random()<.3){ const q=off(R(-.9,.9)*sz); rec({L:'i',k:'ring',x:q[0],y:q[1],r:R(2.2,4.5),delay:200,dur:300}); }
+  if(!ORT && Math.random()<.12) rec({L:'i',k:'dash',x,y,r:sz*R(.5,1.1),delay:150,dur:520});
+  if(Math.random()<.12) rec({L:'i',k:'ring',x,y,r:sz*R(.3,.5),delay:150,dur:420});
+  if(Math.random()<.14) rec({L:'i',k:'tick',x,y,rot:a+Math.PI/2+R(-.4,.4),r:sz*R(.12,.22),delay:100,dur:240});
+}
+
+/* ---------- stroke (smoothed follow, for clean curves) ---------- */
+function begin(x,y){ st={x,y,acc:1e9,len:0,rec:[],geo:S.geo}; st.rec.mode=S.mode; st.rec.geo=S.geo; strokes.push(st.rec); GP=[[x,y]]; }
+function move(px,py){
+  if(!st) return;
+  if(st.geo==='ortho'){ const ex=px-st.x, ey=py-st.y;                 // Ortho: the pen runs along one axis at a time and turns at right angles
+    if(st.ax===undefined){ if(Math.hypot(ex,ey)<5) return; st.ax=Math.abs(ex)>=Math.abs(ey)?0:1; }
+    else if(st.ax===0 && Math.abs(ey)>S.size*.9 && Math.abs(ey)>Math.abs(ex)) st.ax=1; else if(st.ax===1 && Math.abs(ex)>S.size*.9 && Math.abs(ex)>Math.abs(ey)) st.ax=0;
+    if(st.ax===0) py=st.y; else px=st.x; }
+  const x=st.x+(px-st.x)*.3, y=st.y+(py-st.y)*.3, dx=x-st.x, dy=y-st.y, d=Math.hypot(dx,dy); if(d<.4) return;
+  const a=Math.atan2(dy,dx);
+  rec({L:'i',k:'seg',x0:st.x,y0:st.y,x1:x,y1:y,off:st.len}); st.len+=d; GP.push([x,y]);
+  const sp=Math.max(6,S.size*(S.mode==='connect'?.5:S.mode==='servant'?1.18:.95)/S.dens); let rem=d, qx=st.x, qy=st.y;
+  if(st.acc>1e8) st.acc=sp;
+  while(st.acc+rem>=sp){ const need=sp-st.acc; qx+=dx/d*need; qy+=dy/d*need; rem-=need; st.acc=0; step(qx,qy,a); }
+  st.acc+=rem; st.x=x; st.y=y;
+}
+function end(){ const had=st && st.rec.length; if(st && !st.rec.length) strokes.pop(); st=null; if(had && !GEN) gesture(); }
+
+/* ---------- loop ---------- */
+function tintTo(src,fill,also){ X.globalCompositeOperation='source-over'; X.clearRect(0,0,xC.width,xC.height); X.drawImage(src,0,0); if(also) X.drawImage(also,0,0);
+  X.globalCompositeOperation='source-in'; X.fillStyle=fill; X.fillRect(0,0,xC.width,xC.height); X.globalCompositeOperation='source-over'; }
+const DIRS=[[1,0],[-1,0],[0,1],[0,-1],[.71,.71],[-.71,.71],[.71,-.71],[-.71,-.71]];
+function erode(src,dc,dg,r){ dg.globalCompositeOperation='source-over'; dg.clearRect(0,0,dc.width,dc.height); dg.drawImage(src,0,0);
+  dg.globalCompositeOperation='destination-in'; for(const v of DIRS) dg.drawImage(src,v[0]*r,v[1]*r); dg.globalCompositeOperation='source-over'; }
+function clipped(src,inside,outside){ X.globalCompositeOperation='source-over'; X.clearRect(0,0,xC.width,xC.height); X.drawImage(src,0,0);
+  X.globalCompositeOperation='destination-in'; X.drawImage(inside,0,0);
+  if(outside){ X.globalCompositeOperation='destination-out'; X.drawImage(outside,0,0); }
+  X.globalCompositeOperation='source-over'; ctx.drawImage(xC,0,0); }
+let hatch=null, deck=null, SVF='';
+function renderPlan(){
+  ctx.drawImage(tC,0,0);                                                    // gardens, under the building
+  tintTo(bC,INK); ctx.drawImage(xC,0,0);                                    // thin linear walls: one outline...
+  erode(bC,e1C,E1,1.3*KL*dpr);  tintTo(e1C,deck); ctx.drawImage(xC,0,0);      // ...and a boarded deck
+  tintTo(mC,INK); ctx.drawImage(xC,0,0);                                    // outer line
+  erode(mC,e1C,E1,1.3*KL*dpr);  tintTo(e1C,hatch); ctx.drawImage(xC,0,0);      // outer wall layer, hatched
+  erode(e1C,e2C,E2,2.6*WK*dpr); tintTo(e2C,INK);   ctx.drawImage(xC,0,0);      // middle line
+  erode(e2C,e1C,E1,1*KL*dpr);   tintTo(e1C,FLOOR); ctx.drawImage(xC,0,0);     // inner wall layer
+  erode(e1C,e2C,E2,2.3*WK*dpr); tintTo(e2C,INK);   ctx.drawImage(xC,0,0);      // inner line
+  erode(e2C,e1C,E1,1*KL*dpr);   tintTo(e1C,FLOOR); ctx.drawImage(xC,0,0);      // floor
+  clipped(dC,e1C);                                                          // interior, clipped to the floor
+  clipped(nC,mC,e1C);                                                       // windows and openings, only within the wall
+  ctx.drawImage(iC,0,0);
+}
+function renderAbstract(){
+  tintTo(mC,INK,bC); const o=dpr*.95;
+  DIRS.forEach(v=>ctx.drawImage(xC,v[0]*o,v[1]*o));                        // outline: dark silhouette dilated by 1px
+  tintTo(mC,grey,bC); ctx.drawImage(xC,0,0);                                   // light grey slabs
+  erode(mC,e1C,E1,3.4*dpr); tintTo(mC,hatch); ctx.drawImage(xC,0,0); tintTo(e1C,grey); ctx.drawImage(xC,0,0);   // a hatched band along the edge of every slab
+  erode(e1C,e2C,E2,.9*dpr); tintTo(e1C,INK); X.globalCompositeOperation='destination-out'; X.drawImage(e2C,0,0); X.globalCompositeOperation='source-over'; ctx.drawImage(xC,0,0);   // and a fine inner line
+  erode(bC,e2C,E2,1.2*dpr); tintTo(e2C,deck); ctx.drawImage(xC,0,0); ctx.drawImage(iC,0,0);   // walkways keep their boards, the stroke keeps its ink
+}
+let grey=null;
+function frame(now){
+  requestAnimationFrame(frame);
+  try{ draw(window.__vt ? performance.now() : now); }catch(err){ dirty=true; }
+  if(window.__vt){ const k=1+.09*Math.exp(-((performance.now()%500)/500)*5); document.querySelectorAll('#bar .mode button').forEach(b=>{ b.style.transform=b.getAttribute('aria-pressed')==='true'?'scale('+k.toFixed(3)+')':''; }); }   // the active button beats with the pulse
+}
+function draw(now){
+  if(cv.clientWidth!==W || cv.clientHeight!==H) resize();
+  if(W<2 || H<2) return;
+  const keep=[], live=[];
+  for(const e of els){ const p=(now-e.t0)/e.dur;
+    if(p<=0){ keep.push(e); continue; }
+    if(e.L==='m' || e.L==='b'){ apply(e,out(Math.min(1,p))); if(p<1) keep.push(e); }
+    else if(p>=1) paint(layer(e),e,1); else { live.push([e,p]); keep.push(e); }
+    dirty=true; }
+  els=keep;
+  if(dirty){
+    dirty=false;
+    ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height);
+    if(S.fz) renderCarto(now); else if(S.plan) renderPlan(); else renderAbstract();
+    if(!S.fz && ghT && now-ghT<520){ ctx.globalAlpha=1-(now-ghT)/520; ctx.drawImage(ghC,0,0); ctx.globalAlpha=1; dirty=true; }
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    if(!S.fz) for(const [e,p] of live) if(S.plan || (e.L!=='d' && e.L!=='n')) paint(ctx,e,back(p));
+  }
+}
+function resize(){
+  W=cv.clientWidth; H=cv.clientHeight; dpr=window.__dpr||Math.min(window.devicePixelRatio||1,2);
+  if(!window.__dpr && W*H*dpr*dpr>4e6) dpr=Math.max(1,Math.sqrt(4e6/(W*H)));          // pixel cap to keep it smooth
+  [cv,mC,bC,tC,iC,xC,dC,nC,e1C,e2C].forEach(c=>{ c.width=Math.max(1,Math.round(W*dpr)); c.height=Math.max(1,Math.round(H*dpr)); });
+  grey=X.createLinearGradient(0,0,0,xC.height); grey.addColorStop(0,mixC(tkv('--canvas'),tkv('--hair'),.3)); grey.addColorStop(1,tkv('--hair'));
+  const [hc,hg]=mk(); hc.width=hc.height=6; hg.fillStyle=tkv('--hair'); hg.fillRect(0,0,6,6); hg.strokeStyle=tkv('--ink-soft'); hg.lineWidth=1;
+  hg.beginPath(); hg.moveTo(-1,7); hg.lineTo(7,-1); hg.moveTo(-1,1); hg.lineTo(1,-1); hg.moveTo(5,7); hg.lineTo(7,5); hg.stroke();
+  hatch=X.createPattern(hc,'repeat'); SVF=tkv('--hair');
+  { const [dc,dg]=mk(), k=Math.max(5,Math.round(3.2*dpr)); dc.width=dc.height=k; dg.fillStyle=FLOOR; dg.fillRect(0,0,k,k); dg.fillStyle=tkv('--ink-muted'); dg.fillRect(0,0,k,Math.max(1,dpr*.6)); deck=X.createPattern(dc,'repeat'); }   // the walkway deck: paper with fine boards
+  replay();
+}
+
+/* ---------- v4b: three brushes, gestures, freeze, survey, segment ---------- */
+const tk = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const PAPER = tk('--canvas'), NIGHT = tk('--night'), SERV = tk('--ink-soft'), LAV = tk('--lav'), LAVW = tk('--lav-wash'), GREY = tk('--ink-muted'), HAIR = tk('--hair'), BODY = tk('--body');
+if (/ui=0/.test(location.search)) document.body.classList.add('noui');
+if (window.__vt){ const c = document.createElement('div'); c.id = 'cur'; document.body.appendChild(c); addEventListener('pointermove', e => { c.style.left = e.clientX + 'px'; c.style.top = e.clientY + 'px'; }, true); } const NOLAB = /labels=0/.test(location.search);
+let EXP = false, MG = null; const RB = () => EXP ? 0 : MG ? MG[1] : EXP || document.body.classList.contains('noui') || document.body.classList.contains('pet') ? 0 : $('bar').getBoundingClientRect().height + 24, RT = () => EXP ? 0 : MG ? MG[0] : !$('miaws-cinta') ? 0 : 58;
+const UU = () => Math.max(W, H*.9) / 1600;                 // the scale of all lettering: in a tall frame it follows the height, so it reads on a phone
+const LYR = { walls:1, axes:0, tracing:0, ground:1, trees:1, paths:1, furniture:1, names:1, tags:1, dims:1, detail:0, sheet:1 }, LK = ['axes', 'tracing', 'ground', 'trees', 'paths'];
+{ const d = document.createElement('div'); d.id = 'layers'; d.innerHTML = '<b>Layers</b>' + [['walls', 'Walls'], ['furniture', 'Furniture'], ['tags', 'Room names'], ['names', 'Island names'], ['dims', 'Dimensions'], ['paths', 'Paths and access'], ['trees', 'Trees'], ['ground', 'Contours and water'], ['axes', 'Axes'], ['tracing', 'Tracing circles'], ['detail', 'Detail A'], ['sheet', 'Frame and title']].map(([k, n]) => `<label><input type="checkbox" data-k="${k}"${LYR[k] ? ' checked' : ''}>${n}</label>`).join('');
+  document.body.appendChild(d); d.addEventListener('change', e => { LYR[e.target.dataset.k] = e.target.checked ? 1 : 0; sgOK = false; dirty = true; }); }
+let apT = 0, sgOK = false, sgN = -1; const [sgC, SG] = mk();
+let CT = ctx, START = null, PSC = 250;
+S.fz = 0; S.mode = 'served'; let SV = null, fzT = 0, segT = 0, exForce = null, vF = null, vS = null, GEN = false, GD = 0, GP = [], GS = 1, ghT = 0; const [ghC, GH] = mk();
+const LAY = [mk(), mk(), mk(), mk(), mk()], [bldC, BLD] = mk();
+const G = 2, BEAT = 500, TAU = Math.PI*2; S.paper = 'A3'; const PAPERS = { A1:[594, 841], A2:[420, 594], A3:[297, 420], A4:[210, 297] };
+const LAYERS = ['poche', 'construction', 'tracing', 'ground', 'trees', 'paths', 'furniture', 'notes'];
+
+/* --- brushes --- */
+function nearBlock(x, y){ let bd = (S.size*2.2)**2, be = null;   // close enough to touch it: a servant room leans on a served one, it does not float near it                                           // the served block a servant bar leans on
+  for (const s of strokes) for (const e of s) if (e.L === 'm' && e.k === 'poly' && !e.sub && e.fm === 'served'){ const d = (e.x-x)**2 + (e.y-y)**2; if (d < bd){ bd = d; be = e; } } return be; }
+function snapPt(nb, x, y, w, h){ if (!nb) return [x, y]; const c = Math.cos(nb.rot), s = Math.sin(nb.rot), dx = x-nb.x, dy = y-nb.y; let lx = dx*c + dy*s, ly = -dx*s + dy*c;   // pushed out to the edge of that block, along its joint
+  const hw = Math.max(...nb.pts.map(v => Math.abs(v[0]))), hh = Math.max(...nb.pts.map(v => Math.abs(v[1])));
+  if (Math.abs(ly)/hh >= Math.abs(lx)/hw) ly = (ly < 0 ? -1 : 1)*(hh + h*.42); else lx = (lx < 0 ? -1 : 1)*(hw + h*.42); return [nb.x + lx*c - ly*s, nb.y + lx*s + ly*c]; }
+function reach(me, p){ GEN = true; GD = 0;                    // a walkway that stops short of an island is carried on to its edge
+  for (const end of [0, 1]){ const q = end ? p[p.length-1] : p[0]; let bd = (S.size*2.8)**2, be = null; for (const s of strokes) for (const e of s) if (e.L === 'm' && e.k === 'poly' && !e.sub && e.fm !== 'connect'){ const d = (e.x-q[0])**2 + (e.y-q[1])**2; if (d < bd){ bd = d; be = e; } }
+    if (!be) continue; const L = Math.sqrt(bd), stop = Math.min(Math.max(...be.pts.map(v => Math.abs(v[0]))), Math.max(...be.pts.map(v => Math.abs(v[1]))))*.7; if (L <= stop + 4) continue;
+    const ux = (be.x-q[0])/L, uy = (be.y-q[1])/L, w = S.size*.42, l = L - stop; st = { rec:me }; rec({ L:'b', k:'poly', x:q[0]+ux*l/2, y:q[1]+uy*l/2, rot:Math.atan2(uy, ux), pts:[[-l/2,-w],[l/2,-w],[l/2,w],[-l/2,w]], rc:1, dur:260 }); st = null; } GEN = false; }
+function landings(me, p, w){ const bl = blocksOf(me); let was = null, last = null; st = { rec:me }; GEN = true; GD = 0;      // where a walkway meets an island it widens into a landing
+  for (let i = 0; i < p.length; i += 2){ const inn = inMass(p[i][0], p[i][1], bl); if (was !== null && inn !== was && (!last || Math.hypot(p[i][0]-last[0], p[i][1]-last[1]) > w*4)){ const j = Math.max(0, i-4), a = Math.atan2(p[i][1]-p[j][1], p[i][0]-p[j][0]), h = w*1.3; rec({ L:'b', k:'poly', ld:1, x:p[i][0], y:p[i][1], rot:a, pts:[[-h,-h],[h,-h],[h,h],[-h,h]], dur:300 }); last = p[i]; } was = inn; }
+  st = null; GEN = false; }
+function connectStep(x, y, a){ const sz = S.size, sp = Math.max(6, sz*.5/S.dens), w = sz*.42, nx = -Math.sin(a), ny = Math.cos(a), k = st.k = (st.k || 0) + 1;   // a walkway as wide as a small room: a wall-edged bar, pillars in step on both edges, a bench now and then, small rooms hooked on
+  rec({ L:'b', k:'poly', x, y, rot:a, pts:[[-sp*.62,-w],[sp*.62,-w],[sp*.62,w],[-sp*.62,w]], dur:260 });
+  if (k % 2 === 0) for (const s of [-1, 1]) rec({ L:'i', k:'dot', x:x + nx*s*(w-5), y:y + ny*s*(w-5), r:1.7, delay:150, dur:220 });
+  if (k % 8 === 5){ const s = k % 16 === 5 ? 1 : -1; rec({ L:'i', k:'tick', x:x + nx*s*(w-10), y:y + ny*s*(w-10), rot:a, r:sz*.15, delay:190, dur:240 }); }
+  if (false){ const s = pick([-1, 1]), rw = sz*R(.6,.9), rh = sz*R(.5,.75), cx = x - Math.sin(a)*s*(w + rh/2 - 2), cy = y + Math.cos(a)*s*(w + rh/2 - 2);
+    rec({ L:'m', k:'poly', x:cx, y:cy, rot:a, pts:[[-rw/2,-rh/2],[rw/2,-rh/2],[rw/2,rh/2],[-rw/2,rh/2]], delay:160, dur:360 }); } }
+function line(a, b){ begin(a[0], a[1]); const n = Math.max(2, Math.ceil(Math.hypot(b[0]-a[0], b[1]-a[1]) / 4));
+  for (let j = 1; j <= n + 3; j++){ const t = Math.min(1, j/n), x = a[0]+(b[0]-a[0])*t, y = a[1]+(b[1]-a[1])*t; move(x, y); move(x, y); } end(); }
+const blocksOf = skip => { const o = []; for (const s of strokes){ if (s === skip) continue; for (const e of s) if (e.L === 'm' && e.k === 'poly' && !e.sub) o.push(e); } return o; };
+function servedNear(x, y, r){ for (const s of strokes) for (const e of s) if (e.L === 'm' && e.k === 'poly' && !e.sub && e.fm === 'served' && Math.hypot(e.x-x, e.y-y) < r + Math.max(...e.pts.map(v => Math.hypot(v[0], v[1])))) return true; return false; }
+const anyServed = () => strokes.some(s => s.some(e => e.L === 'm' && e.k === 'poly' && !e.sub && e.fm === 'served'));
+let avT = 0; function aviso(t){ let a = $('aviso'); if (!a){ a = document.createElement('div'); a.id = 'aviso'; a.setAttribute('role', 'status'); document.body.appendChild(a); } a.textContent = t; a.classList.add('on'); clearTimeout(avT); avT = setTimeout(() => a.classList.remove('on'), 2600); if (window.__ev) window.__ev.push(['aviso', t, performance.now(), 0, S.mode]); }
+function orphan(me){ ghost('orphan'); strokes = strokes.filter(s => s !== me); replay();                // Kahn's rule: servant spaces and walkways depend on a served space that already exists
+  aviso(!anyServed() ? 'Start with a Served space: Servant rooms and walkways lean on one.' : me.mode === 'servant' ? 'Servant needs a Served room.' : 'A walkway starts or ends at a Served space.'); }
+function inMass(x, y, bl){ for (const e of bl){ const c = Math.cos(e.rot), sn = Math.sin(e.rot), dx = x-e.x, dy = y-e.y; if (Math.abs(dx*c + dy*sn) < Math.max(...e.pts.map(v => Math.abs(v[0])))*.9 && Math.abs(-dx*sn + dy*c) < Math.max(...e.pts.map(v => Math.abs(v[1])))*.9) return true; } return false; }
+function ghost(kind){ ghC.width = cv.width; ghC.height = cv.height; GH.drawImage(cv, 0, 0); ghT = performance.now(); if (window.__ev) window.__ev.push(['morph', kind, ghT, 0, S.mode]); }   // the stroke fades into its type in half a second
+function dab(x, y, a, len, mode, scale){ const m0 = S.mode; S.mode = mode || 'served'; GS = scale || 1; line([x - Math.cos(a)*len/2, y - Math.sin(a)*len/2], [x + Math.cos(a)*len/2, y + Math.sin(a)*len/2]); GS = 1; S.mode = m0; }
+function gesture(){                                         // the type of island depends on how the stroke was drawn, and with which brush
+  const p = GP, n = p.length, sz = S.size, me = strokes[strokes.length-1]; if (!me) return; me.pts = p.slice();
+  if (me.mode === 'servant' && !me.some(e => e.L === 'm' && e.k === 'poly')) return orphan(me);
+  if (me.mode === 'connect' && !p.some(c => servedNear(c[0], c[1], S.size*1.4))) return orphan(me);
+  let L = 0; for (let i = 1; i < n; i++) L += Math.hypot(p[i][0]-p[i-1][0], p[i][1]-p[i-1][1]);
+  const D = Math.hypot(p[0][0]-p[n-1][0], p[0][1]-p[n-1][1]), q = [p[0]]; let acc = 0; for (let i = 1; i < n; i++){ acc += Math.hypot(p[i][0]-p[i-1][0], p[i][1]-p[i-1][1]); if (acc >= sz*.6){ q.push(p[i]); acc = 0; } } q.push(p[n-1]);
+  let turn = 0, abs = 0; for (let i = 1; i < q.length-1; i++){ let d = Math.atan2(q[i+1][1]-q[i][1], q[i+1][0]-q[i][0]) - Math.atan2(q[i][1]-q[i-1][1], q[i][0]-q[i-1][0]); while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; turn += d; abs += Math.abs(d); }
+  const T = Math.abs(turn), go = k => { me.kind = k; GEN = true; GD = 0; }, tag = (k, step) => { const s = strokes[strokes.length-1]; if (s && s !== me){ s.kind = k; s.of = me; } GD += step || 60; };
+  let cx = 0, cy = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; q.forEach(c => { cx += c[0]; cy += c[1]; x0 = Math.min(x0, c[0]); y0 = Math.min(y0, c[1]); x1 = Math.max(x1, c[0]); y1 = Math.max(y1, c[1]); }); cx /= q.length; cy /= q.length;
+  if (S.mode === 'servant'){ me.kind = 'servant'; return; }
+  if (S.mode === 'connect'){ const bl = blocksOf(me), nearI = c => bl.some(e => Math.hypot(e.x-c[0], e.y-c[1]) < sz*2.8), edge = c => Math.min(c[0], c[1], W-c[0], H-c[1]) < 46;
+    if (D < L*.16 && T > Math.PI*1.5 && L > sz*9){ go('field');                                                                    // The Field: a closed walkway, and inside it three clusters of S, M and L rooms
+      for (let k = 0; k < 3; k++){ const a = k*2.094 + .5, fx = cx + Math.cos(a)*(x1-x0)*.2, fy = cy + Math.sin(a)*(y1-y0)*.2; [[.45, 0], [.62, 2.1], [.85, 4.2]].forEach(([sc, da]) => { dab(fx + Math.cos(a+da)*sz*.95, fy + Math.sin(a+da)*sz*.95, a + da + Math.PI/2, sz*.3, 'served', sc); tag('field'); }); } GEN = false; }
+    else { me.kind = 'connect'; landings(me, p, sz*.42); if (me.geo !== 'ortho') reach(me, p); } return; }
+  if (n < 3 || L < sz*2.2){ me.kind = 'dot'; return; }
+  const bl = blocksOf(me);
+  if (L > sz*3 && !(abs < Math.PI*.5 && strokes.some(s => s !== me && s.ln && (s.kind === 'bar' || s.kind === 'terr'))) && q.filter(c => inMass(c[0], c[1], bl)).length > q.length*.7){ ghost('overlay'); strokes.pop(); replay();           // The Overlay: a stroke over an island adds no mass, only a layer of notation
+    const o = []; o.mode = 'served'; o.kind = 'overlay'; o.pts = p.slice(); strokes.push(o); st = { rec:o }; let off = 0; for (let i = 1; i < n; i++){ rec({ L:'i', k:'seg', x0:p[i-1][0], y0:p[i-1][1], x1:p[i][0], y1:p[i][1], off }); off += Math.hypot(p[i][0]-p[i-1][0], p[i][1]-p[i-1][1]); } st = null; return; }
+  if (L < sz*5.2 && abs < Math.PI*.9){ go('isle'); const a = Math.atan2(p[n-1][1]-p[0][1], p[n-1][0]-p[0][0]); dab(p[n-1][0] + Math.cos(a)*sz*.5, p[n-1][1] + Math.sin(a)*sz*.5, a + Math.PI/2, sz*.3, 'servant'); tag('isle'); GEN = false; return; }   // The Archipelago: short strokes, each isle with its own service
+  const shut = D < L*.16 && D < sz*5, kind = T > Math.PI*3.1 ? 'spiral' : shut && T > Math.PI*1.5 ? 'ring' : shut && abs > Math.PI*2.6 ? 'double' : D < L*.55 && T > Math.PI*1.05 ? 'block' : me.geo === 'ortho' && abs > Math.PI*1.5 && T < Math.max(Math.PI*.9, abs*.4) ? 'zig' : abs > Math.PI*1.5 ? 'free' : 'comb';
+  if (kind === 'comb'){ const ang = Math.atan2(p[n-1][1]-p[0][1], p[n-1][0]-p[0][0]), ux = Math.cos(ang), uy = Math.sin(ang); me.ln = { a:p[0], b:p[n-1], ang };
+    const pv = strokes.slice(0, -1).reverse().find(s => { if (!s.ln || (s.kind !== 'bar' && s.kind !== 'terr') || Math.abs(Math.sin(s.ln.ang - ang)) > .26) return false; const mx = (s.ln.a[0]+s.ln.b[0])/2 - (p[0][0]+p[n-1][0])/2, my = (s.ln.a[1]+s.ln.b[1])/2 - (p[0][1]+p[n-1][1])/2, perp = Math.abs(-mx*uy + my*ux); return perp > sz*2 && perp < sz*9.5 && Math.abs(mx*ux + my*uy) < D*.7; });
+    const head = s => { dab(s.ln.a[0] - Math.cos(s.ln.ang)*sz*.9, s.ln.a[1] - Math.sin(s.ln.ang)*sz*.9, s.ln.ang + Math.PI/2, sz*.3, 'servant'); const h = strokes[strokes.length-1]; h.kind = 'terr'; h.of = s; };
+    if (pv){ go('terr'); if (pv.kind === 'bar'){ ghost('terr'); strokes = strokes.filter(s => s.of !== pv); replay(); pv.kind = 'terr'; head(pv); } head(me); GEN = false; return; }   // The Terraces: a second stroke parallel to the first turns both into bands, service at the head
+    go('bar'); GEN = false; return; }                                                                 // a straight stroke stays one long bar
+  go(kind);
+  if (kind === 'zig'){ const v = [q[0]]; for (let i = 2; i < q.length-2; i++){ let d = Math.atan2(q[i+2][1]-q[i][1], q[i+2][0]-q[i][0]) - Math.atan2(q[i][1]-q[i-2][1], q[i][0]-q[i-2][0]); while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU;
+      const l = v[v.length-1]; if (Math.abs(d) > .95 && Math.hypot(q[i][0]-l[0], q[i][1]-l[1]) > sz*2.4) v.push(q[i]); } v.push(q[q.length-1]);
+    if (v.length >= 7){ ghost('matrix'); strokes.pop(); replay(); const nc = Math.max(2, Math.round((x1-x0)/(sz*1.5))), nr = Math.max(2, Math.round((y1-y0)/(sz*1.25)));   // The Matrix: tight hatching becomes rows of small equal rooms
+      for (let j = 0; j < nr; j++) for (let i = 0; i < nc; i++){ dab(x0 + (x1-x0)*(i+.5)/nc, y0 + (y1-y0)*(j+.5)/nr, 0, sz*.3, 'served', .42); strokes[strokes.length-1].kind = 'matrix'; GD += 22; } }
+    else { ghost('zig'); strokes.pop(); replay();                                                                                    // Rooms on a Walkway: a room-piece at each corner
+      S.mode = 'connect'; begin(v[0][0], v[0][1]); st.rec.mode = 'connect'; for (let i = 1; i < v.length; i++){ const a = v[i-1], b = v[i], l = Math.hypot(b[0]-a[0], b[1]-a[1]), w = sz*.36;
+        rec({ L:'b', k:'poly', x:(a[0]+b[0])/2, y:(a[1]+b[1])/2, rot:Math.atan2(b[1]-a[1], b[0]-a[0]), pts:[[-l/2,-w],[l/2,-w],[l/2,w],[-l/2,w]], dur:300 }); } const cs = st.rec; end(); cs.kind = 'zig'; cs.pts = v; S.mode = 'served';
+      v.forEach((c, i) => { const a = i % 2 ? 0 : Math.PI/2; line([c[0]-Math.cos(a)*sz*.75, c[1]-Math.sin(a)*sz*.75], [c[0]+Math.cos(a)*sz*.75, c[1]+Math.sin(a)*sz*.75]); strokes[strokes.length-1].kind = 'zig'; GD += 60; }); } }
+  GEN = false; }
+
+/* --- geometry helpers --- */
+function chaikin(p, n){ for (let k = 0; k < n; k++){ const q = []; for (let i = 0; i < p.length; i++){ const a = p[i], b = p[(i+1) % p.length]; q.push([a[0]*.75+b[0]*.25, a[1]*.75+b[1]*.25], [a[0]*.25+b[0]*.75, a[1]*.25+b[1]*.75]); } p = q; } return p; }
+function dp(p, eps){ if (p.length < 8) return p; let b = 0, bd = -1; for (let i = 1; i < p.length; i++){ const d = (p[i][0]-p[0][0])**2 + (p[i][1]-p[0][1])**2; if (d > bd){ bd = d; b = i; } }   // Douglas-Peucker on a closed outline
+  const out = [], run = (i, j) => { let m = -1, md = eps; const A = p[i], B = p[j % p.length], dx = B[0]-A[0], dy = B[1]-A[1], L = Math.hypot(dx, dy) || 1;
+    for (let k = i+1; k < j; k++){ const d = Math.abs((p[k][0]-A[0])*dy - (p[k][1]-A[1])*dx)/L; if (d > md){ md = d; m = k; } } if (m < 0) return; run(i, m); out.push(p[m]); run(m, j); };
+  out.push(p[0]); run(0, b); out.push(p[b]); run(b, p.length); return out; }
+const tidy = (p, e) => { const s = dp(p, e); return s.length > 2 ? s : p; };
+function loops(test, x0, y0, x1, y1){                       // marching squares: mask -> closed outlines, inside on the left
+  const nx = new Map(), key = (x, y) => (x + 8) * 100000 + (y + 8), s = (a, b) => nx.set(key(a[0], a[1]), b);
+  for (let j = y0 - 1; j <= y1; j++) for (let i = x0 - 1; i <= x1; i++){
+    const c = (test(i, j) ? 1 : 0) | (test(i+1, j) ? 2 : 0) | (test(i+1, j+1) ? 4 : 0) | (test(i, j+1) ? 8 : 0); if (!c || c === 15) continue;
+    const T = [2*i+1, 2*j], Rt = [2*i+2, 2*j+1], B = [2*i+1, 2*j+2], L = [2*i, 2*j+1];
+    switch (c){ case 1: s(L,T); break; case 2: s(T,Rt); break; case 3: s(L,Rt); break; case 4: s(Rt,B); break; case 5: s(L,T); s(Rt,B); break; case 6: s(T,B); break; case 7: s(L,B); break;
+      case 8: s(B,L); break; case 9: s(B,T); break; case 10: s(T,Rt); s(B,L); break; case 11: s(B,Rt); break; case 12: s(Rt,L); break; case 13: s(Rt,T); break; case 14: s(T,L); break; } }
+  const out = [];
+  for (const k0 of [...nx.keys()]){ if (!nx.has(k0)) continue; let k = k0; const p = [];
+    while (nx.has(k)){ const e = nx.get(k); nx.delete(k); p.push([(e[0]/2 + .5) * G, (e[1]/2 + .5) * G]); k = key(e[0], e[1]); }
+    if (p.length > 7) out.push(p); }
+  return out; }
+function floorMask(){ erode(mC,e1C,E1,1.3*KL*dpr); erode(e1C,e2C,E2,2.6*WK*dpr); erode(e2C,e1C,E1,1*KL*dpr); erode(e1C,e2C,E2,2.3*WK*dpr); erode(e2C,e1C,E1,1*KL*dpr); }   // the same wall build-up as the plan: floor ends in e1C
+function clipTo(g, src, inside, outside){ X.globalCompositeOperation='source-over'; X.clearRect(0,0,xC.width,xC.height); X.drawImage(src,0,0);
+  X.globalCompositeOperation='destination-in'; X.drawImage(inside,0,0); if (outside){ X.globalCompositeOperation='destination-out'; X.drawImage(outside,0,0); }
+  X.globalCompositeOperation='source-over'; g.drawImage(xC,0,0); }
+const shoe = p => Math.abs(p.reduce((a, q, i) => a + q[0]*p[(i+1)%p.length][1] - p[(i+1)%p.length][0]*q[1], 0))/2;
+const CN = { dot:'The Cluster', zig:'Rooms on a Walkway', connect:'The Hooked Rooms', field:'The Field', matrix:'The Matrix', terr:'The Terraces', isle:'The Archipelago' };
+const CS = { dot:'around a common ground', zig:'joined by a walkway', connect:'hooked on a walkway', field:'in clusters inside a walkway', matrix:'in a matrix', terr:'in parallel bands', isle:'on isles in a ring' };
+const KIND = { isle:'The Isle', terr:'The Terraces', field:'The Field', matrix:'The Matrix', ring:'The Cloister', double:'The Double Cloister', block:'The Open Block', bar:'The Long Bar', zig:'Rooms on a Walkway', spiral:'The Spiral', dot:'The Lone Room', free:'The Crooked One', servant:'The Service Bar', connect:'The Hooked Rooms' };
+const PROG = ['Kitchen', 'Bath', 'Store', 'Plant', 'Core', 'Utility'], ROMAN = ['', ' II', ' III', ' IV', ' V', ' VI'];
+
+/* --- survey: islands, rooms, ground, notation --- */
+function survey(){
+  floorMask();
+  const gw = Math.ceil(W/G), gh = Math.ceil(H/G), N = gw*gh, [sc, sx] = mk(); sc.width = gw; sc.height = gh; const pmm = W >= H ? PAPERS.A3[1] : PAPERS.A3[0], psc = [50, 100, 150, 200, 250, 300, 400, 500, 750, 1000].reduce((b, s) => Math.abs(pmm*s/1000/W - .069) < Math.abs(pmm*b/1000/W - .069) ? s : b, 250), M = pmm*psc/1000/W; PSC = scaleFor(S.paper, M);   // metres per pixel: the A3 takes the standard scale at which the brush draws rooms of a credible size on this screen
+  const grab = (...cs) => { sx.clearRect(0,0,gw,gh); cs.forEach(c => sx.drawImage(c,0,0,gw,gh)); const d = sx.getImageData(0,0,gw,gh).data, o = new Uint8Array(N); for (let i = 0; i < N; i++) o[i] = d[i*4+3] > 110 ? 1 : 0; return o; };
+  const mass = grab(mC), floor = grab(e1C), bars = grab(bC), inb = (x, y) => x >= 0 && y >= 0 && x < gw && y < gh;
+  const isl = new Int32Array(N), islands = [null], stk = [];                     // islands: connected pieces of mass (walkways do not count)
+  for (let s0 = 0; s0 < N; s0++){ if (!mass[s0] || isl[s0]) continue; const id = islands.length, I = { id, n:0, sx:0, sy:0, x0:1e9, y0:1e9, x1:-1, y1:-1, rooms:[] }; isl[s0] = id; stk.push(s0);
+    while (stk.length){ const c = stk.pop(), x = c % gw, y = (c/gw)|0; I.n++; I.sx += x; I.sy += y; I.x0 = Math.min(I.x0,x); I.y0 = Math.min(I.y0,y); I.x1 = Math.max(I.x1,x); I.y1 = Math.max(I.y1,y);
+      if (x > 0 && mass[c-1] && !isl[c-1]){ isl[c-1] = id; stk.push(c-1); } if (x < gw-1 && mass[c+1] && !isl[c+1]){ isl[c+1] = id; stk.push(c+1); }
+      if (y > 0 && mass[c-gw] && !isl[c-gw]){ isl[c-gw] = id; stk.push(c-gw); } if (y < gh-1 && mass[c+gw] && !isl[c+gw]){ isl[c+gw] = id; stk.push(c+gw); } }
+    I.cx = I.sx/I.n*G; I.cy = I.sy/I.n*G; I.r = Math.hypot(I.x1-I.x0, I.y1-I.y0)*G/2; islands.push(I); }
+  let big = islands.filter(I => I && I.n > 36);
+  for (const I of big) I.loops = loops((x, y) => inb(x, y) && isl[y*gw+x] === I.id, I.x0, I.y0, I.x1, I.y1).map(p => chaikin(tidy(p, 1.1), 1)).sort((a, b) => b.length - a.length);
+  for (const I of big) I.floor = loops((x, y) => inb(x, y) && floor[y*gw+x] && isl[y*gw+x] === I.id, I.x0, I.y0, I.x1, I.y1).filter(p => shoe(p) > 30).map(p => tidy(p, 1.1));
+  // rooms: one per block the brush laid. Voronoi of the block centres, clipped by the island. The family is the brush that laid the block
+  const seeds = []; strokes.forEach(s => s.forEach(e => { if (e.L === 'm' && e.k === 'poly' && !e.sub){ const gx = clamp(Math.round(e.x/G),0,gw-1), gy = clamp(Math.round(e.y/G),0,gh-1); seeds.push({ x:e.x, y:e.y, isl:isl[gy*gw+gx], n:0, fm:e.fm || 'served', kind:s.kind || 'free' }); } }));
+  const byIsl = {}; seeds.forEach((s, i) => (byIsl[s.isl] = byIsl[s.isl] || []).push(i));
+  const lab = new Int32Array(N).fill(-1);
+  const near = (c, ok) => { const x = (c % gw + .5)*G, y = (((c/gw)|0) + .5)*G, list = byIsl[isl[c]] || []; let b = -1, bd = 1e18;
+    for (const i of list){ if (ok && !ok[i]) continue; const dx = seeds[i].x-x, dy = seeds[i].y-y, d = dx*dx+dy*dy; if (d < bd){ bd = d; b = i; } } return b; };
+  const ok = seeds.map(() => true), cellM2 = G*G*M*M, AMIN = { served:7, servant:2.5, connect:2.5 }, left = {}; seeds.forEach(s => left[s.isl] = (left[s.isl] || 0) + 1); let rooms = [], links = [], overlays = [];
+  for (let pass = 0; pass < 24; pass++){                                                                                           // a room with no place for its furniture or its name joins its neighbour, until every room has both
+    seeds.forEach(s => s.n = 0); lab.fill(-1); for (let c = 0; c < N; c++) if (mass[c]){ const b = near(c, ok); lab[c] = b; if (b >= 0) seeds[b].n++; }
+    let cut = false; seeds.forEach((s, i) => { if (ok[i] && s.n*cellM2 < (AMIN[s.fm] || 7) && left[s.isl] > 1){ ok[i] = false; left[s.isl]--; cut = true; } }); if (cut && pass < 23) continue;
+    rooms = []; links = []; overlays = []; big.forEach(I => I.rooms = []); const R0 = seeds.map(() => null);
+    for (let c = 0; c < N; c++){ const b = lab[c]; if (b < 0) continue; const x = c % gw, y = (c/gw)|0; let r = R0[b];
+      if (!r){ r = R0[b] = { i:b, n:0, sx:0, sy:0, sxx:0, syy:0, sxy:0, x0:1e9, y0:1e9, x1:-1, y1:-1, isl:isl[c] }; } r.n++; r.sx += x; r.sy += y; r.sxx += x*x; r.syy += y*y; r.sxy += x*y; r.x0 = Math.min(r.x0,x); r.y0 = Math.min(r.y0,y); r.x1 = Math.max(r.x1,x); r.y1 = Math.max(r.y1,y); }
+    var safe = (r, x, y, mg) => { for (const [ox, oy] of [[0,0],[mg,0],[-mg,0],[0,mg],[0,-mg]]){ const gx = Math.round((x+ox)/G - .5), gy = Math.round((y+oy)/G - .5); if (!inb(gx, gy) || lab[gy*gw+gx] !== r.i || !floor[gy*gw+gx]) return false; } return true; };
+    for (const r of R0){ if (!r) continue; const I = islands[r.isl]; if (!I || !I.loops || r.n < 30) continue; const mx = r.sx/r.n, my = r.sy/r.n; r.cx = (mx+.5)*G; r.cy = (my+.5)*G; r.m2 = r.n*G*G*M*M;
+      const a = r.sxx/r.n - mx*mx, b = r.sxy/r.n - mx*my, c = r.syy/r.n - my*my; r.ang = .5*Math.atan2(2*b, a - c); const tr = a + c, de = Math.sqrt(Math.max(0, (a-c)*(a-c)/4 + b*b)); r.l1 = Math.sqrt(Math.max(1, tr/2 + de))*G*2; r.l2 = Math.sqrt(Math.max(1, tr/2 - de))*G*2;   // long axis and half extents
+      r.loops = loops((x, y) => inb(x, y) && lab[y*gw+x] === r.i, r.x0, r.y0, r.x1, r.y1).filter(p => shoe(p) > 60).map(p => tidy(p, seeds[r.i].fm === 'servant' ? 2.6 : 1.7)); if (!r.loops.length) continue;
+      r.vx = (r.cx - I.cx)*.3; r.vy = (r.cy - I.cy)*.3; r.fam = seeds[r.i].fm === 'served' ? 'served' : 'servant'; r.kind = seeds[r.i].kind; I.rooms.push(r); rooms.push(r); }
+    for (const I of big){ if (!I.rooms.length) continue; const k = {}; I.rooms.forEach(r => k[r.kind] = (k[r.kind] || 0) + 1); I.kind = Object.keys(k).sort((a, b) => k[b] - k[a])[0];
+      I.voids = I.loops.slice(1).filter(p => shoe(p)*M*M > 8); I.voidM2 = I.voids.reduce((s, p) => s + shoe(p)*M*M, 0); I.court = null; if (['ring', 'double', 'block', 'free'].includes(I.kind)){ if (I.voids.length > 1) I.kind = 'double'; else if (I.voids.length === 1) I.kind = 'ring'; else if (I.kind !== 'free') I.kind = 'block'; }
+      if (I.kind === 'block'){ const hl = hull(I.loops[0]), a = (shoe(hl) - shoe(I.loops[0]))*M*M; if (a > 8){ I.court = hl; I.voidM2 = a; } }                               // an open block has no closed patio: its court is what the block embraces
+      const sv = I.rooms.filter(r => r.fam === 'served'); if (sv.length >= 4){ let best = null, bd = 1e18; for (const r of sv){ const d = Math.hypot(r.cx-I.cx, r.cy-I.cy) - Math.sqrt(r.n)*G*.5; if (d < bd){ bd = d; best = r; } } best.fam = 'shared'; }   // the served room at the heart is the common one
+      I.rooms.filter(r => r.fam === 'servant').forEach((r, j) => { r.prog = PROG[j % PROG.length]; if (r.prog === 'Plant' && r.m2 < 4) r.prog = 'Utility'; if (r.prog === 'Bath' && r.m2 > 12) r.prog = 'Kitchen'; if (r.prog === 'Kitchen' && r.m2 > 30) r.prog = 'Store'; if (r.prog === 'Core' && r.m2 < 9) r.prog = 'Store'; if (r.prog === 'Store' && r.m2 < 4) r.prog = 'Bath'; }); I.m2 = I.rooms.reduce((s, r) => s + r.m2, 0); }
+    const sv = rooms.filter(r => r.fam === 'served').map(r => r.m2).sort((a, b) => a - b), t1 = sv[(sv.length/3)|0] || 0, t2 = sv[(sv.length*2/3)|0] || 0;
+    for (const r of rooms) r.size = r.fam !== 'served' ? '' : r.m2 < t1 ? 'S' : r.m2 < t2 ? 'M' : 'L';
+    for (const I of big){ const sv = I.rooms.filter(r => r.fam === 'served'), free = new Set(sv), nearest = (s, n) => [...free].sort((a, b) => ((a.cx-s.cx)**2 + (a.cy-s.cy)**2) - ((b.cx-s.cx)**2 + (b.cy-s.cy)**2)).slice(0, n);   // what serves what: a kitchen feeds a dining room, a bath serves two bedrooms, a core opens on a hall, a store backs a workshop
+      for (const s of I.rooms.filter(r => r.fam === 'servant')){ const [prog, n] = s.prog === 'Kitchen' ? ['Dining', 1] : s.prog === 'Bath' ? ['Bedroom', 2] : s.prog === 'Core' ? ['Hall', 1] : s.prog === 'Store' ? ['Workshop', 1] : ['', 0];
+        for (const r of nearest(s, n)){ if (Math.hypot(r.cx-s.cx, r.cy-s.cy) > S.size*7) continue; r.prog = prog; free.delete(r); links.push([s, r]); } }
+      let k = I.id; for (const r of free){ k++; r.prog = r.size === 'S' ? ['Study', 'Bedroom'][k % 2] : r.size === 'M' ? ['Living', 'Dining', 'Bedroom'][k % 3] : ['Living', 'Workshop', 'Classroom', 'Bedroom', 'Dining'][k % 5]; }
+      sv.filter(r => r.prog === 'Hall').slice(1).forEach(r => r.prog = 'Living');
+      sv.forEach(r => { if (r.prog === 'Study' && r.m2 > 16) r.prog = 'Living'; if (r.prog === 'Bedroom' && r.m2 > 30) r.prog = 'Living'; if (r.prog === 'Hall' && r.m2 < 25) r.prog = 'Living'; if (r.prog === 'Classroom' && r.m2 < 22) r.prog = 'Study'; if (r.m2 > 60 && !['Hall', 'Classroom', 'Workshop', 'Gallery'].includes(r.prog)) r.prog = r.m2 > 90 ? 'Hall' : 'Classroom'; }); }
+    strokes.forEach(s => { if (s.kind !== 'overlay' || !s.pts) return; const hitR = rooms.filter(r => r.fam === 'served' && s.pts.some(q => Math.hypot(q[0]-r.cx, q[1]-r.cy) < S.size*1.15)); hitR.forEach(r => r.prog = 'Gallery');
+      const mid = s.pts[(s.pts.length/2)|0]; overlays.push({ pts:s.pts, cx:mid[0], cy:mid[1], px:mid[0], py:mid[1], name:'The Overlay', subT:`re-reads ${hitR.length} rooms as a gallery` }); }); overlays.splice(1);   // one overlay label per sheet
+    for (const r of rooms) furnish(r, safe);
+    for (const r of rooms){ r.lp = null; if (r.fam !== 'served') continue; const c = Math.cos(r.ang), s = Math.sin(r.ang), u0 = UU(), tw = (r.prog.length*4.4 + 4)*u0; let fb = null;      // the name of the room goes where it fits clear of walls, and the furniture makes room for it
+      const clr = (f, q) => (f[0] === 'table' ? [[f[1], f[2]], [f[3], f[4]], [(f[1]+f[3])/2, (f[2]+f[4])/2]] : [[f[1], f[2]]]).every(v => { const e = f[0] === 'round' ? f[3] + 2 : (FR[f[0]] || 3)*FS; return !(Math.abs(v[0]-q[0]) < tw/2 + e + 2 && Math.abs(v[1]-q[1]+2*u0) < 6*u0 + e); });
+      const cand = []; for (let y = r.y0*G + 6; y < r.y1*G; y += 5) for (let x = r.x0*G + tw/2; x < r.x1*G - tw/2 + 5; x += 5) cand.push([x, y, (x-r.cx)**2 + (y-r.cy)**2]); cand.sort((p, q) => p[2] - q[2]);
+      for (const [x, y] of cand){ if (![[-tw/2, -6*u0], [tw/2, -6*u0], [-tw/2, 3*u0], [tw/2, 3*u0], [0, 0]].every(([ox, oy]) => safe(r, x+ox, y+oy, 1.5))) continue; if (!fb) fb = [x, y]; if (r.furn.some(f => clr(f, [x, y]))){ r.lp = [x, y]; break; } }
+      r.lp = r.lp || fb; if (r.lp) r.furn = r.furn.filter(f => clr(f, r.lp)); }
+    const bad = {}; rooms.forEach(r => { if (r.fam === 'served' && (!r.lp || !r.furn.length) && left[r.isl] > 1) (bad[r.isl] = bad[r.isl] || []).push(r); }); const bl = Object.values(bad); if (!bl.length || pass === 23) break; bl.forEach(l => l.sort((p, q) => p.n - q.n).slice(0, Math.ceil(l.length/2)).forEach(r => { if (left[r.isl] > 1){ ok[r.i] = false; left[r.isl]--; } })); }   // the smallest one of each island goes first
+  big = big.filter(I => I.rooms.length >= 1);
+  const jm = new Map(); for (let y = 0; y < gh-1; y++) for (let x = 0; x < gw-1; x++){ const c = y*gw+x, a = lab[c]; if (a < 0) continue; for (const d of [1, gw]){ const b = lab[c+d]; if (b < 0 || b === a) continue; const lo = Math.min(a, b), hi = Math.max(a, b), k = lo*65536 + hi; let j = jm.get(k); if (!j) jm.set(k, j = { a:lo, b:hi, ts:[] });   // the joints between rooms are the straight lines halfway between two blocks of the brush
+      const sa = seeds[lo], sb = seeds[hi], dx = sb.x-sa.x, dy = sb.y-sa.y, D = Math.hypot(dx, dy) || 1; j.ts.push(((x+.5)*G - (sa.x+sb.x)/2)*(-dy/D) + ((y+.5)*G - (sa.y+sb.y)/2)*(dx/D)); } }
+  const joints = []; jm.forEach(j => { if (j.ts.length < 3) return; const sa = seeds[j.a], sb = seeds[j.b], dx = sb.x-sa.x, dy = sb.y-sa.y, D = Math.hypot(dx, dy) || 1, mx = (sa.x+sb.x)/2, my = (sa.y+sb.y)/2, ux = -dy/D, uy = dx/D; j.ts.sort((p, q) => p - q); let t0 = j.ts[0], tp = t0;
+    for (let i = 1; i <= j.ts.length; i++){ const t = j.ts[i]; if (i === j.ts.length || t - tp > 9){ if (tp - t0 > 3) joints.push([mx+ux*(t0-2), my+uy*(t0-2), mx+ux*(tp+2), my+uy*(tp+2)]); t0 = t; } tp = t; } });
+  const wins = []; strokes.forEach(s => s.forEach(e => { if (e.L !== 'n' || e.k !== 'win') return; const c = Math.cos(e.rot), sn = Math.sin(e.rot), u = e.a + e.wl/2, gx = Math.round((e.x + c*u - sn*TW/2)/G - .5), gy = Math.round((e.y + sn*u + c*TW/2)/G - .5); if (inb(gx, gy) && mass[gy*gw+gx] && !floor[gy*gw+gx]) wins.push(e); }));   // the openings that fall on a real wall
+  for (const r of rooms){ r.vx = clamp(r.vx, 30 - r.x0*G, W - 30 - r.x1*G); r.vy = clamp(r.vy, 70 - r.y0*G, H - 110 - r.y1*G); }
+  // loose rooms that stand close together are one cluster around a common ground
+  const clusters = [], seen = new Set(), CT = { dot:[3, 8, 1], isle:[3, 8, 0], zig:[2, 6.5, 1], connect:[2, 6.5, 1], field:[2, 5, 0], matrix:[2, 2.6, 0], terr:[2, 5, 0] };   // kind: least members, reach in brush widths, small pieces only
+  for (const type in CT){ const [mn, reachW, small] = CT[type], set = big.filter(I => I.kind === type && (!small || I.rooms.length <= 3));
+    for (const a of set){ if (seen.has(a)) continue; const grp = [a]; seen.add(a); for (let i = 0; i < grp.length; i++) for (const b of set) if (!seen.has(b) && Math.hypot(b.cx-grp[i].cx, b.cy-grp[i].cy) < S.size*reachW + grp[i].r + b.r){ seen.add(b); grp.push(b); }
+      if (grp.length < mn){ if (type !== 'dot' && type !== 'isle' && type !== 'terr') grp.forEach(I => I.grp = 1); continue; }
+      const cx = grp.reduce((s, I) => s + I.cx, 0)/grp.length, cy = grp.reduce((s, I) => s + I.cy, 0)/grp.length; let r = 1e9, ro = 0; grp.forEach(I => { const d = Math.hypot(I.cx-cx, I.cy-cy); r = Math.min(r, d - I.r*.55); ro = Math.max(ro, d + I.r); I.grp = 1; });
+      clusters.push({ type, grp, cx, cy, r:type === 'dot' || type === 'isle' ? Math.max(8, r) : 0, ro, n:grp.length, m2:grp.reduce((s, I) => s + I.m2, 0), rooms:grp.reduce((s, I) => s + I.rooms.length, 0) }); } }
+  // ground: distance to the nearest island, for the contour lines, the trees and the water
+  const dist = new Uint16Array(N); for (let c = 0; c < N; c++) dist[c] = mass[c] ? 0 : 60000;
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++){ const c = y*gw+x; let d = dist[c]; if (!d) continue; if (x) d = Math.min(d, dist[c-1]+3); if (y){ d = Math.min(d, dist[c-gw]+3); if (x) d = Math.min(d, dist[c-gw-1]+4); if (x < gw-1) d = Math.min(d, dist[c-gw+1]+4); } dist[c] = d; }
+  for (let y = gh-1; y >= 0; y--) for (let x = gw-1; x >= 0; x--){ const c = y*gw+x; let d = dist[c]; if (!d) continue; if (x < gw-1) d = Math.min(d, dist[c+1]+3); if (y < gh-1){ d = Math.min(d, dist[c+gw]+3); if (x < gw-1) d = Math.min(d, dist[c+gw+1]+4); if (x) d = Math.min(d, dist[c+gw-1]+4); } dist[c] = d; }
+  const dAt = (x, y) => dist[clamp(y,0,gh-1)*gw + clamp(x,0,gw-1)], dPx = (x, y) => dAt(Math.round(x/G), Math.round(y/G))/3;
+  const LEV = [5, 10, 16, 23, 31, 41, 53], WATER = 60;
+  const cont = LEV.map(L => loops((x, y) => dAt(x, y) < L*3, 0, 0, gw-1, gh-1).map(p => { const open = Math.hypot(p[0][0]-p[p.length-1][0], p[0][1]-p[p.length-1][1]) > 8, q = chaikin(p, 2); return open ? q.slice(3, -7) : q; }).filter(p => p.length > 8));   // a contour that leaves the paper stays open: no chord across the sheet
+  const water = []; for (let y = 2; y < gh; y += 3){ let x0 = -1; for (let x = 0; x <= gw; x++){ const w = x < gw && dist[y*gw+x] > WATER*3; if (w && x0 < 0) x0 = x; if (!w && x0 >= 0){ if (x - x0 > 3) water.push([x0*G, x*G, y*G]); x0 = -1; } } }
+  const streets = []; { const free = (x, y) => { const gx = Math.round(x/G), gy = Math.round(y/G); return !inb(gx, gy) || dist[gy*gw+gx]/3 > 11; };   // streets: straight runs across open ground, never through a building
+    const cand = []; for (let k = 0; k < 60; k++){ const a = [0, Math.PI/2, Math.PI/6, -Math.PI/6, Math.PI/3][k % 5], ux = Math.cos(a), uy = Math.sin(a), c = [Math.random()*W, Math.random()*H], L = Math.hypot(W, H); let run = [], best = null;
+      for (let t = -L; t <= L; t += 4){ const x = c[0]+ux*t, y = c[1]+uy*t, inn = x > -10 && y > -10 && x < W+10 && y < H+10; if (inn && free(x, y)) run.push([x, y]); else { if (run.length > (best ? best.length : 0)) best = run; run = []; } }
+      if (run.length > (best ? best.length : 0)) best = run; if (best && best.length*4 > Math.min(W, H)*.55) cand.push([best[0][0], best[0][1], best[best.length-1][0], best[best.length-1][1], best.length]); }
+    cand.sort((a, b) => b[4] - a[4]); for (const c of cand){ if (streets.length >= 2) break; const mx = (c[0]+c[2])/2, my = (c[1]+c[3])/2; if (streets.every(s => Math.hypot((s[0]+s[2])/2 - mx, (s[1]+s[3])/2 - my) > 140)) streets.push(c); } }
+  const nearSt = (x, y, r) => streets.some(([a, b, c, d]) => { const dx = c-a, dy = d-b, l2 = dx*dx + dy*dy || 1, t = clamp(((x-a)*dx + (y-b)*dy)/l2, 0, 1); return Math.hypot(a + t*dx - x, b + t*dy - y) < r; });
+  const trees = []; const dens = Math.min(1, W*H/1782000)*.7; for (let t = 0; t < 40000 && trees.length < 2600*dens; t++){ const x = (Math.random()*gw)|0, y = (Math.random()*gh)|0, d = dist[y*gw+x]/3; if (d < 4 || d > WATER-4 || bars[y*gw+x] || Math.random() > Math.pow(1 - d/74, 1.6) || nearSt(x*G, y*G, 12)) continue; trees.push([x*G, y*G, 1.8 + Math.random()*4.6, Math.random()*6.3]); }
+  const oaks = []; for (let t = 0; t < 20000 && oaks.length < 90*dens + 8; t++){ const x = (Math.random()*gw)|0, y = (Math.random()*gh)|0, d = dist[y*gw+x]/3; if (d < 8 || d > 44 || bars[y*gw+x]) continue; const px = x*G, py = y*G, r = 8 + Math.random()*4; if (nearSt(px, py, r + 10) || oaks.some(o => Math.hypot(o[0]-px, o[1]-py) < o[2] + r + 6)) continue; oaks.push([px, py, r]); }
+  const stands = []; for (let t = 0; t < 4000 && stands.length < 2; t++){ const x = (Math.random()*gw)|0, y = (Math.random()*gh)|0, d = dist[y*gw+x]/3; if (d < 16 || d > 46) continue; const px = x*G, py = y*G; if (nearSt(px, py, 44) || stands.some(s => Math.hypot(s[0]-px, s[1]-py) < 200)) continue; let ok = true; for (let k = 0; k < 12 && ok; k++){ const a = k*TAU/12, gx = Math.round((px + Math.cos(a)*36)/G), gy = Math.round((py + Math.sin(a)*36)/G); if (inb(gx, gy) && dist[gy*gw+gx]/3 < 10) ok = false; } if (!ok) continue;
+    let ba = 0, bd = 1e9; for (let k = 0; k < 16; k++){ const a = k*TAU/16, gx = clamp(Math.round((px + Math.cos(a)*60)/G), 0, gw-1), gy = clamp(Math.round((py + Math.sin(a)*60)/G), 0, gh-1); if (dist[gy*gw+gx] < bd){ bd = dist[gy*gw+gx]; ba = a; } } stands.push([px, py, ba]); }   // a stand of open-air steps, facing the building   // outer trees: a larger circle with a cross
+  const dotsG = []; for (let t = 0; t < 60000 && dotsG.length < 5200*dens; t++){ const x = Math.random()*gw, y = Math.random()*gh, d = dist[(y|0)*gw+(x|0)]/3; if (d > 1.5 && d < 13) dotsG.push([x*G, y*G]); }
+  // walkways: the ones drawn with the Connect brush. If nobody drew any, every island is joined to its nearest neighbour
+  const paths = []; strokes.forEach(s => { if (s.mode !== 'connect') return; const bs = s.filter(e => e.L === 'b'); if (!bs.length) return; let len = 0, cur = [], tail = null; const acc = [], pts = [], lines = [], lands = [], w = Math.abs((bs.find(e => !e.ld && !e.rc) || bs[0]).pts[0][1]), flush = () => { if (tail) cur.push(tail); if (cur.length > 1) lines.push(cur); cur = []; tail = null; };
+    for (const e of bs){ const l = Math.abs(e.pts[1][0]-e.pts[0][0]), ux = Math.cos(e.rot), uy = Math.sin(e.rot), A = [e.x-ux*l/2, e.y-uy*l/2], B = [e.x+ux*l/2, e.y+uy*l/2]; if (e.ld){ lands.push([e.x, e.y, e.rot, Math.abs(e.pts[0][1])]); continue; }
+      if (e.rc){ lines.push([A, B]); len += l; } else if (l > w*4){ if (tail || !cur.length || Math.hypot(cur[cur.length-1][0]-A[0], cur[cur.length-1][1]-A[1]) > 3){ flush(); cur = [A]; } cur.push(B); len += l; pts.push(A, B); } else { if (!cur.length) cur.push(A); cur.push([e.x, e.y]); tail = B; len += l*.8; pts.push([e.x, e.y]); }
+      let was = null; for (let q = -l/2; q <= l/2; q += 2){ const x = e.x+ux*q, y = e.y+uy*q, gx = clamp(Math.round(x/G),0,gw-1), gy = clamp(Math.round(y/G),0,gh-1), inn = !!mass[gy*gw+gx]; if (was !== null && inn !== was && !acc.some(a => Math.hypot(a[0][0]-x, a[0][1]-y) < w*2.4)) acc.push([[x, y], e.rot + (inn ? 0 : Math.PI)]); was = inn; } }
+    flush(); if (!pts.length) pts.push([bs[0].x, bs[0].y]); const mAt = (x, y) => inb(Math.round(x/G), Math.round(y/G)) && !!mass[Math.round(y/G)*gw + Math.round(x/G)];
+    for (const l of lines.filter(l => l.length > 2)) for (const [a, b] of [[l[0], l[Math.min(3, l.length-1)]], [l[l.length-1], l[Math.max(0, l.length-4)]]]){ const D = Math.hypot(a[0]-b[0], a[1]-b[1]) || 1, ux = (a[0]-b[0])/D, uy = (a[1]-b[1])/D; let was = mAt(a[0]-ux*w*2.5, a[1]-uy*w*2.5);   // an end that stops at an island is an entrance too
+      for (let t = -w*2.5 + 2; t <= w*2.2; t += 2){ const x = a[0]+ux*t, y = a[1]+uy*t, inn = mAt(x, y); if (inn && !was){ if (!acc.some(q => Math.hypot(q[0][0]-x, q[0][1]-y) < w*2.4)) acc.push([[x, y], Math.atan2(uy, ux)]); break; } was = inn; } }
+    const mid = pts[(pts.length/2)|0], lab = !mAt(mid[0], mid[1]);
+    const edge = q => Math.min(q[0], q[1], W-q[0], H-q[1]) < 46; paths.push({ pts, lines, lands, w, lab, len:len*M, acc, arrive:pts.some(edge), m2:len*2*w*M*M }); });
+  big.forEach(I => { if (I.rooms.length < 2 && I.kind !== 'dot') I.grp = 1; });                                                 // a stray piece gets no name
+  const walks = [], named = big.filter(I => !I.grp), opts = named.map(I => I.loops[0].filter((_, i) => i % 5 === 0)), inT = [0];
+  const gap = (a, b) => { let bd = 1e18, bp = null; for (const p of opts[a]) for (const q of opts[b]){ const d = (p[0]-q[0])**2 + (p[1]-q[1])**2; if (d < bd){ bd = d; bp = [p, q]; } } return [bd, bp]; };
+  if (!paths.length) while (inT.length < named.length){ let bd = 1e18, bp = null, bj = -1; for (const a of inT) for (let b = 0; b < named.length; b++){ if (inT.includes(b)) continue; const [d, p] = gap(a, b); if (d < bd){ bd = d; bp = p; bj = b; } } inT.push(bj); walks.push(bp); }
+  // arrivals from the edge of the paper: how you get here from outside
+  const arr = [], usedI = new Set(); if (!paths.some(p => p.arrive)) for (const [dOf, from] of [[I => I.x0*G, I => [0, I.cy]], [I => H - I.y1*G, I => [I.cx, H]], [I => W - I.x1*G, I => [W, I.cy]]]){ let bi = null, bd = 1e9; for (const I of named) if (!usedI.has(I) && dOf(I) < bd){ bd = dOf(I); bi = I; } if (!bi || arr.length >= 2) continue; usedI.add(bi);
+    const a = from(bi); let b = null, d2 = 1e18; for (const q of bi.loops[0]){ const d = (q[0]-a[0])**2 + (q[1]-a[1])**2; if (d < d2){ d2 = d; b = q; } } arr.push({ a, b }); }
+  arr.forEach(r => { const L = Math.hypot(r.b[0]-r.a[0], r.b[1]-r.a[1]), ux = (r.b[0]-r.a[0])/L, uy = (r.b[1]-r.a[1])/L; r.ux = ux; r.uy = uy; r.L = L; r.st = []; r.shore = null; let pd = dPx(r.a[0], r.a[1]);
+    for (let t = 3; t < L; t += 3){ const d = dPx(r.a[0]+ux*t, r.a[1]+uy*t); if (r.shore === null && d < WATER) r.shore = t; for (const lv of LEV) if ((pd - lv)*(d - lv) < 0 && lv > 5) r.st.push(t); pd = d; } if (r.shore === null) r.shore = 0; });
+  const schO = {}; rooms.forEach(r => { const k = r.fam === 'shared' ? 'Common room' : r.prog; const o = schO[k] = schO[k] || { k, fam:r.fam, n:0, m2:0 }; o.n++; o.m2 += r.m2; }), fo = f => f === 'served' ? 0 : f === 'shared' ? 1 : 2;   // the schedule of rooms printed with the sheet
+  const SCH = Object.values(schO).sort((a, b) => fo(a.fam) - fo(b.fam) || b.m2 - a.m2).slice(0, 10);
+  // names, labels, dimensions: placed where there is air
+  const rbS = RB(), mS = 20*UU(), tbw = 340*UU(), tbh = (204 + (W >= 700 ? 32 + SCH.length*13 : 0))*UU(), room = (a, b, c, d) => { let v = 1e9; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 3; j++) v = Math.min(v, dAt(Math.round((a + (c-a)*i/4)/G), Math.round((b + (d-b)*j/3)/G))); return v; };
+  const tbLeft = room(mS, H-mS-rbS-tbh, mS+tbw, H-mS-rbS) > room(W-mS-tbw, H-mS-rbS-tbh, W-mS, H-mS-rbS) + 6, fragOK = room(mS+16, mS+RT()+16, mS+170*UU(), mS+RT()+170*UU()) > 26;
+  const U = UU(), used = {}, ax = W/2, ay = H/2, boxes = [], hit = b => boxes.some(q => b[0] < q[2] && q[0] < b[2] && b[1] < q[3] && q[1] < b[3]), fmt = v => Math.round(v).toLocaleString('en-US').replace(/,/g, ' ');
+  boxes.push(tbLeft ? [mS, H-mS-rbS-tbh, mS+tbw, H-mS-rbS] : [W-mS-tbw, H-mS-rbS-tbh, W-mS, H-mS-rbS]); if (LYR.detail) boxes.push([mS, mS, mS+185*U, mS+RT()+195*U]);
+  for (const I of big){ const tags = I.rooms.filter(r => r.fam !== 'served'); for (const r of tags){ let dx = r.cx-I.cx, dy = r.cy-I.cy; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl; let q = 0; while (q < 400 && dPx(r.cx+dx*q, r.cy+dy*q) < 5) q += 2; r.ax = r.cx+dx*q; r.ay = r.cy+dy*q; r.al = dx >= 0 ? 'left' : 'right'; if (r.al === 'left' && r.ax + 130*U > W - 26*U) r.al = 'right'; if (r.al === 'right' && r.ax - 130*U < 26*U) r.al = 'left'; }   // short radial leaders, then spaced so they never touch
+    for (const side of ['left', 'right']){ const col = tags.filter(r => r.al === side).sort((a, b) => a.ay - b.ay); for (let i = 1; i < col.length; i++) if (col[i].ay < col[i-1].ay + 11*U) col[i].ay = col[i-1].ay + 11*U; }
+    for (const r of tags){ const tw = ((r.fam === 'shared' ? 'Common room' : r.prog).length + 10)*4.8*U, sx = r.al === 'left' ? 1 : -1, x0 = r.ax + sx*6*U; let bx0 = [Math.min(x0, x0+sx*tw), r.ay-7*U, Math.max(x0, x0+sx*tw), r.ay+7*U], tries = 0;
+      while (hit(bx0) && tries++ < 14){ r.ay += 12*U; bx0 = [bx0[0], r.ay-7*U, bx0[2], r.ay+7*U]; } boxes.push(bx0); } }
+  const inCl = new Set(); clusters.forEach(c => c.grp.forEach(I => inCl.add(I))); const owners = [...named, ...clusters];
+  for (const I of big){ if (!I.grp || inCl.has(I) || !owners.length) continue; let bo = null, bd = 1e18; for (const o of owners){ const d = (o.cx-I.cx)**2 + (o.cy-I.cy)**2; if (d < bd){ bd = d; bo = o; } } bo.xr = (bo.xr || 0) + I.rooms.length; bo.xm = (bo.xm || 0) + I.m2; }
+  const clearL = (xa, ya, xb, yb) => { const n = Math.ceil(Math.hypot(xb-xa, yb-ya)/4); for (let i = 0; i <= n; i++){ const c = clamp(Math.round((ya + (yb-ya)*i/n)/G), 0, gh-1)*gw + clamp(Math.round((xa + (xb-xa)*i/n)/G), 0, gw-1); if (dist[c] < 12 || bars[c]) return false; } return true; };   // a dimension line never runs over a room or a walkway
+  for (const I of named){ I.dh = I.dv = null; if (I.rooms.length < 4) continue; const X0 = I.x0*G, X1 = I.x1*G, Y0 = I.y0*G, Y1 = I.y1*G;
+    for (const y of [Y1 + 15*U, Y0 - 15*U]){ const b = [X0, y - 7*U, X1, y + 7*U]; if (!hit(b) && y < H - mS - rbS - 8 && y > mS + RT() + 8 && X0 > mS + 4 && X1 < W - mS - 4 && clearL(X0, y, X1, y)){ I.dh = y; boxes.push(b); break; } }
+    for (const x of [X0 - 15*U, X1 + 15*U]){ const b = [x - 8*U, Y0, x + 8*U, Y1]; if (!hit(b) && x > mS + 8 && x < W - mS - 8 && Y0 > mS + RT() + 4 && Y1 < H - mS - rbS - 4 && clearL(x, Y0, x, Y1)){ I.dv = x; boxes.push(b); break; } } }
+  const air = (lx, ly, la) => Math.min(dAt(Math.round(lx/G), Math.round(ly/G)), dAt(Math.round((lx + (la === 'left' ? 110 : -110))/G), Math.round(ly/G)), dAt(Math.round((lx + (la === 'left' ? 55 : -55))/G), Math.round((ly-12)/G)));
+  const place = (O, cx, cy, rad, wL) => { let best = -1e9, bb = null; for (const ex of [70, 115, 165]) for (let k = 0; k < 16; k++){ const an = k*Math.PI/8, dx = Math.cos(an), dy = Math.sin(an)*.8, lx = clamp(cx + dx*(rad*.7 + ex), 40, W-40), ly = clamp(cy + dy*(rad*.7 + ex*.85), 80 + RT(), H - 230*U - RB()), la = (dx >= 0 && lx < W-wL-40) || lx < wL+40 ? 'left' : 'right';
+      const b = la === 'left' ? [lx, ly-22*U, lx+wL, ly+17*U] : [lx-wL, ly-22*U, lx, ly+17*U]; let sc = air(lx, ly, la) - ex*.35 + ((lx-ax)*(cx-ax) + (ly-ay)*(cy-ay) > 0 ? 25 : 0); if (hit(b)) sc -= 3000; if (b[0] < 30 || b[2] > W-30) sc -= 3000; for (let i = 0; i <= 6 && sc > -2000; i++) for (const yy of [b[1], (b[1]+b[3])/2, b[3]]){ const cc = clamp(Math.round(yy/G), 0, gh-1)*gw + clamp(Math.round((b[0] + (b[2]-b[0])*i/6)/G), 0, gw-1); if (bars[cc] || mass[cc]){ sc -= 2500; break; } }   // never on a walkway, never on a room
+      if (sc > best){ best = sc; O.lx = lx; O.ly = ly; O.la = la; bb = b; } } boxes.push(bb); };
+  for (const I of named.slice().sort((a, b) => b.n - a.n)){ const base = KIND[I.kind] || KIND.free; used[base] = (used[base] || 0) + 1; I.name = base + ROMAN[Math.min(5, used[base]-1)]; I.sub = `${I.rooms.length + (I.xr || 0)} rooms · ${fmt(I.m2 + (I.xm || 0))} m²`;
+    place(I, I.cx, I.cy, I.r, Math.max(I.name.length*8.6, I.sub.length*5.1)*U + 8); let bd = 1e18; for (const p of I.loops[0]){ const d = (p[0]-I.lx)**2 + (p[1]-I.ly)**2; if (d < bd){ bd = d; I.px = p[0]; I.py = p[1]; } } }
+  clusters.forEach(c => { const base = CN[c.type]; used[base] = (used[base] || 0) + 1; c.name = base + ROMAN[Math.min(5, used[base]-1)];
+    c.subT = `${c.rooms + (c.xr || 0)} rooms ${CS[c.type]} · ${fmt(c.m2 + (c.xm || 0))} m²`; place(c, c.cx, c.cy, c.ro, Math.max(c.name.length*8.6, c.subT.length*5.1)*U + 8);
+    if (c.r){ const l = Math.hypot(c.lx-c.cx, c.ly-c.cy) || 1; c.px = c.cx + (c.lx-c.cx)/l*c.r; c.py = c.cy + (c.ly-c.cy)/l*c.r; } else { let bd = 1e18; for (const I of c.grp){ const d = (I.cx-c.lx)**2 + (I.cy-c.ly)**2; if (d < bd){ bd = d; c.px = I.cx; c.py = I.cy; } } } });
+  overlays.forEach(o => place(o, o.cx, o.cy, S.size*2, Math.max(o.name.length*8.6, o.subT.length*5.1)*U + 8));
+  // notation of the strokes themselves: axes, chords, tracing circles, veils
+  const axes = [], circles = [], veils = [];
+  strokes.forEach(s => { const p = s.pts; if (!p || p.length < 2 || s.kind === 'dot') return; const a = p[0], b = p[p.length-1], D = Math.hypot(b[0]-a[0], b[1]-a[1]); let cx = 0, cy = 0; p.forEach(q => { cx += q[0]; cy += q[1]; }); cx /= p.length; cy /= p.length; let rm = 0; p.forEach(q => rm += Math.hypot(q[0]-cx, q[1]-cy)); rm /= p.length;
+    if (D > S.size*2.5) axes.push([a, b, s.mode === 'connect' ? 1 : 0]); if (s.kind === 'ring' || s.kind === 'double' || s.kind === 'block' || s.kind === 'spiral') circles.push([cx, cy, rm, Math.atan2(a[1]-cy, a[0]-cx)]); else if (D > S.size*4) circles.push([a[0], a[1], D, Math.atan2(b[1]-a[1], b[0]-a[0]), 1]); });
+  named.slice().sort((a, b) => b.n - a.n).slice(0, 3).forEach((I, i) => { const r = I.rooms.reduce((m, q) => q.n > m.n ? q : m, I.rooms[0]); veils.push([I.cx, I.cy, I.r*(1.5 + .2*i), I.r*(.42 + .1*i), r.ang + (i % 2 ? Math.PI/2 : 0)]); });
+  const frag = named.slice().sort((a, b) => b.rooms.length - a.rooms.length)[0];
+  const tot = { served:0, servant:0, shared:0, void:big.reduce((s, I) => s + I.voidM2, 0), circ:paths.reduce((s, p) => s + p.m2, 0) + walks.reduce((s, w) => s + Math.hypot(w[0][0]-w[1][0], w[0][1]-w[1][1])*6.4*M*M, 0) }; rooms.forEach(r => tot[r.fam] += r.m2);
+  const hero = named.slice().sort((a, b) => b.n - a.n)[0], asp = hero ? Math.max(hero.x1-hero.x0, hero.y1-hero.y0)/Math.max(1, Math.min(hero.x1-hero.x0, hero.y1-hero.y0)) : 1;   // a proper name, read from the shape of the main island
+  const per = hero ? hero.loops[0].reduce((t, q, i, l) => t + Math.hypot(q[0]-l[(i+1)%l.length][0], q[1]-l[(i+1)%l.length][1]), 0) : 0, cmp = hero ? per*per/(4*Math.PI*shoe(hero.loops[0])) : 1;   // a winding outline, long for its area, is a dragon
+  const title = !hero ? 'The Garden' : asp >= 1.7 || cmp > 6 ? 'The Dragon' : hero.voids.length > 1 ? 'The Double Court' : hero.voids.length ? 'The Court House' : 'The Garden House';
+  if (hero) hero.name = title;   // the main island carries the name of the sheet
+  SV = { title, sch:SCH, psc:PSC, joints, wins, tbLeft, fragOK, overlays, sum:[...named, ...clusters].reduce((s, o) => s + Math.round(o.m2 + (o.xm || 0)), 0), big, named, rooms, links, clusters, cont, water, trees, oaks, streets, stands, dots:dotsG, walks, paths, arr, axes, circles, veils, frag, tot, M }; }
+
+/* --- abstract plan furniture: placed by the size, shape and family of each room, always inside it --- */
+const FS = 2, FR = { counter:14, stair:8, tub:6, bed:5, sofa:6, bench:6, desk:5, hob2:6, shelf:5, cell:4, lift:4, plant:5, sink:4 };   // furniture is drawn twice as large as its own units: a bed is a bed at 1:250
+function furnish(r, safe){ const F = r.furn = [], c = Math.cos(r.ang), s = Math.sin(r.ang), L1 = r.l1/FS, L2 = r.l2/FS, at = (u, v) => [r.cx + (u*c - v*s)*FS, r.cy + (u*s + v*c)*FS], ok = (q, m) => safe(r, q[0], q[1], m*FS), P = r.fam === 'shared' ? 'Common' : r.prog, long = L1 > 26;
+  const put = (k, u, v, m, a) => { const q = at(u, v); if (!ok(q, m)) return false; F.push([k, q[0], q[1], a === undefined ? r.ang : a]); return true; };
+  const round = (u, v, rad) => { const q = at(u, v); if (!ok(q, rad*.9)) return false; F.push(['round', q[0], q[1], rad*FS]); return q; };
+  const table = (u0, len) => { const a = at(u0 - len/2, 0), b = at(u0 + len/2, 0); if (!ok(a, 4) || !ok(b, 4)) return false; F.push(['table', a[0], a[1], b[0], b[1]]); for (let u = u0 - len/2 + 2.5; u <= u0 + len/2 - 2; u += 5) for (const v of [-4.8, 4.8]) put('seat', u, v, 2); return true; };
+  const corro = (u, v, rad) => { const q = round(u, v, rad); if (!q) return false; const n = Math.max(5, Math.round(rad*1.1)); for (let k = 0; k < n; k++){ const a = k*TAU/n, p = [q[0] + Math.cos(a)*(rad+4.6)*FS, q[1] + Math.sin(a)*(rad+4.6)*FS]; if (ok(p, 2.2)) F.push(['seat', p[0], p[1], a]); } return true; };
+  if (P === 'Kitchen'){ put('counter', 0, -L2*.5, 3); for (let u = -Math.min(10, L1*.6); u <= Math.min(10, L1*.6); u += 5) put('hob', u, -L2*.5, 3); table(0, Math.min(12, L1*.9)); }
+  else if (P === 'Bath'){ for (let u = -L1*.7; u <= L1*.7; u += 7) put('cell', u, -L2*.4, 4); put('tub', 0, L2*.42, 5); }
+  else if (P === 'Core'){ put('stair', -3, 0, 6); put('lift', L1*.75, 0, 4); }
+  else if (P === 'Store'){ for (let u = -L1*.8; u <= L1*.8; u += 5) put('shelf', u, 0, 3); }
+  else if (P === 'Plant'){ put('plant', -L1*.4, 0, 5); put('plant', L1*.4, 0, 5); }
+  else if (P === 'Utility'){ put('sink', -L1*.3, -L2*.3, 4); put('shelf', L1*.6, 0, 3); }
+  else if (P === 'Common'){ corro(0, 0, Math.min(L2*.6, 14)); for (let u = -L1; u <= L1; u += 13) for (let v = -L2; v <= L2; v += 13) if (Math.hypot(u, v) > 24) put('col', u, v, 3); }
+  else if (P === 'Bedroom'){ if (!long) put('bed', 0, 0, 5, r.ang + Math.PI/2); else for (let u = -L1*.75; u <= L1*.75; u += 9.5) put('bed', u, -L2*.3, 5, r.ang + Math.PI/2); put('desk', L1*.5, L2*.5, 4); }
+  else if (P === 'Dining'){ if (!table(0, Math.max(10, Math.min(30, L1*.9)))) corro(0, 0, 4.5); }
+  else if (P === 'Living'){ corro(-L1*.35, 0, 5); put('sofa', L1*.4, -L2*.25, 5); put('sofa', L1*.4, L2*.3, 5, r.ang + Math.PI); round(L1*.4, 0, 2.4); }
+  else if (P === 'Study'){ put('desk', 0, 0, 5); put('seat', 0, 5.4, 2); }
+  else if (P === 'Workshop'){ for (let u = -Math.min(L1, 42); u <= Math.min(L1, 42); u += 14) for (let v = -Math.min(L2, 18); v <= Math.min(L2, 18); v += 9) put('bench', u, v, 6); }
+  else if (P === 'Classroom'){ put('desk', -L1*.8, 0, 5, r.ang + Math.PI/2); for (let u = -L1*.45; u <= Math.min(L1, 30); u += 6.5) for (let v = -Math.min(L2, 16); v <= Math.min(L2, 16); v += 6.5) put('seat', u, v, 4); }
+  else if (P === 'Hall'){ const q = at(-L1*.85, 0); for (let rad = 14; rad < Math.min(L1*2.2, 46); rad += 6.5) for (let a = -1.1; a <= 1.1; a += 5.4/rad){ const p = [q[0] + Math.cos(r.ang + a)*rad*FS, q[1] + Math.sin(r.ang + a)*rad*FS]; if (ok(p, 3.5)) F.push(['seat', p[0], p[1], r.ang + a]); } if (ok(q, 3)) F.push(['round', q[0], q[1], 3*FS]); }
+  else if (P === 'Gallery'){ for (let u = -L1*.8; u <= L1*.8; u += 7) put('col', u, 0, 2); put('bench', 0, L2*.5, 5); put('bench', 0, -L2*.5, 5); }
+  if (r.fam !== 'servant' && r.m2 > 160) for (let u = -L1; u <= L1; u += 18) for (let v = -L2; v <= L2; v += 18) if (!F.some(f => Math.hypot(f[1] - at(u, v)[0], f[2] - at(u, v)[1]) < 16)) put('col', u, v, 3);   // a large room shows its structure: a grid of columns around the furniture
+  if (!F.length && r.fam === 'served'){ for (const [k, m] of [['desk', 4.5], ['seat', 2.5], ['col', 1.5]]) if (put(k, 0, 0, m)) break; }                                                              // a small served room: a desk, a seat, or it is too small
+  if (!F.length && r.fam !== 'served'){ const k = P === 'Kitchen' ? 'hob2' : P === 'Bath' ? 'cell' : P === 'Core' ? 'lift' : P === 'Store' ? 'shelf' : P === 'Plant' ? 'plant' : P === 'Utility' ? 'sink' : null; if (k) F.push([k, r.cx, r.cy, r.ang]); else if (!round(0, 0, 4)) put('col', 0, 0, 2); } }   // a small service room still says what it is
+function drawFurn(g, r, col, lw){ g.strokeStyle = col; g.fillStyle = col; g.lineWidth = lw || .5;
+  for (const f of r.furn){ const k = f[0];
+    if (k === 'round'){ g.beginPath(); g.arc(f[1], f[2], f[3], 0, 7); g.stroke(); g.beginPath(); g.arc(f[1], f[2], Math.max(.9, f[3]*.24), 0, 7); g.fill(); continue; }
+    if (k === 'table'){ const a = Math.atan2(f[4]-f[2], f[3]-f[1]), L = Math.hypot(f[3]-f[1], f[4]-f[2]); g.save(); g.translate(f[1], f[2]); g.rotate(a); g.strokeRect(0, -2*FS, L, 4*FS); g.restore(); continue; }
+    if (k === 'col'){ g.fillRect(f[1]-1.1*FS, f[2]-1.1*FS, 2.2*FS, 2.2*FS); continue; }
+    g.save(); g.translate(f[1], f[2]); g.rotate(f[3]); g.scale(FS, FS); g.lineWidth = (lw || .5)/FS;
+    if (k === 'seat') g.strokeRect(-1.5, -1.5, 3, 3);
+    else if (k === 'bed'){ g.strokeRect(-4.4, -2.4, 8.8, 4.8); g.beginPath(); g.moveTo(-2.2, -2.4); g.lineTo(-2.2, 2.4); g.stroke(); }
+    else if (k === 'shelf'){ g.strokeRect(-1.2, -Math.min(r.l2/FS*.6, 9), 2.4, Math.min(r.l2/FS*.6, 9)*2); }
+    else if (k === 'cell'){ g.strokeRect(-2.2, -3, 4.4, 6); g.beginPath(); g.arc(0, .8, 1.2, 0, 7); g.stroke(); }
+    else if (k === 'tub'){ g.strokeRect(-5, -2.4, 10, 4.8); g.beginPath(); g.ellipse(0, 0, 3.6, 1.5, 0, 0, 7); g.stroke(); }
+    else if (k === 'hob'){ g.beginPath(); g.arc(0, 0, 1.4, 0, 7); g.stroke(); }
+    else if (k === 'hob2'){ g.strokeRect(-5, -2.6, 10, 5.2); g.beginPath(); g.arc(-2.3, 0, 1.4, 0, 7); g.stroke(); g.beginPath(); g.arc(2.3, 0, 1.4, 0, 7); g.stroke(); }
+    else if (k === 'counter'){ const L = Math.min(r.l1/FS*1.3, 26); g.strokeRect(-L/2, -2.2, L, 4.4); }
+    else if (k === 'stair'){ g.strokeRect(-7, -3.5, 14, 7); g.beginPath(); for (let x = -5.5; x < 7; x += 1.6){ g.moveTo(x, -3.5); g.lineTo(x, 3.5); } g.moveTo(-7, 0); g.lineTo(5, 0); g.stroke(); }
+    else if (k === 'lift'){ g.strokeRect(-3, -3, 6, 6); g.beginPath(); g.moveTo(-3, -3); g.lineTo(3, 3); g.moveTo(3, -3); g.lineTo(-3, 3); g.stroke(); }
+    else if (k === 'sofa'){ g.strokeRect(-5, -1.9, 10, 3.8); g.beginPath(); g.moveTo(-5, -.7); g.lineTo(5, -.7); g.stroke(); }
+    else if (k === 'plant'){ g.strokeRect(-4, -4, 8, 8); g.beginPath(); g.arc(0, 0, 2.6, 0, 7); g.moveTo(-4, 0); g.lineTo(-6.5, 0); g.moveTo(4, 0); g.lineTo(6.5, 0); g.stroke(); }
+    else if (k === 'sink'){ g.strokeRect(-3.4, -2.2, 6.8, 4.4); g.beginPath(); g.ellipse(0, 0, 2, 1.2, 0, 0, 7); g.stroke(); }
+    else if (k === 'desk') g.strokeRect(-4, -2, 8, 4);
+    else if (k === 'bench'){ g.strokeRect(-4.8, -1.8, 9.6, 3.6); g.fillRect(-.6, -.6, 1.2, 1.2); }
+    g.restore(); } }
+
+/* --- the survey sheet, in layers --- */
+const pth = (g, p, close) => { g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) g.lineTo(p[i][0], p[i][1]); if (close) g.closePath(); };
+function pad(g, x, y, a, w, h){ g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = PAPER; g.fillRect(-w/2, -h/2, w, h); g.strokeStyle = NIGHT; g.lineWidth = .7; g.strokeRect(-w/2, -h/2, w, h); g.lineWidth = .35; g.beginPath(); for (let i = -w/2+3.5; i < w/2; i += 3.5){ g.moveTo(i, -h/2); g.lineTo(i, h/2); } for (let i = -h/2+3.5; i < h/2; i += 3.5){ g.moveTo(-w/2, i); g.lineTo(w/2, i); } g.stroke(); g.restore(); }
+function tri(g, x, y, a){ g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = NIGHT; g.beginPath(); g.moveTo(7, 0); g.lineTo(-3, -4.6); g.lineTo(-3, 4.6); g.closePath(); g.fill(); g.restore(); }
+function strip(g, A, B, e){ const dx = B[0]-A[0], dy = B[1]-A[1], L = Math.hypot(dx, dy) || 1, ux = dx/L, uy = dy/L, nx = -uy*3.2, ny = ux*3.2, a = [A[0]-ux*e, A[1]-uy*e], b = [B[0]+ux*e, B[1]+uy*e];   // striped walkway
+  g.fillStyle = PAPER; g.beginPath(); g.moveTo(a[0]+nx,a[1]+ny); g.lineTo(b[0]+nx,b[1]+ny); g.lineTo(b[0]-nx,b[1]-ny); g.lineTo(a[0]-nx,a[1]-ny); g.fill();
+  g.strokeStyle = NIGHT; g.lineWidth = .8; g.beginPath(); g.moveTo(a[0]+nx,a[1]+ny); g.lineTo(b[0]+nx,b[1]+ny); g.moveTo(a[0]-nx,a[1]-ny); g.lineTo(b[0]-nx,b[1]-ny); g.stroke();
+  g.lineWidth = .45; g.beginPath(); for (let t = 0; t <= L + 2*e; t += 2.6){ g.moveTo(a[0]+ux*t+nx, a[1]+uy*t+ny); g.lineTo(a[0]+ux*t-nx, a[1]+uy*t-ny); } g.stroke(); }
+function hull(p){ const s = p.slice().sort((a, b) => a[0]-b[0] || a[1]-b[1]), cr = (o, a, b) => (a[0]-o[0])*(b[1]-o[1]) - (a[1]-o[1])*(b[0]-o[0]), lo = [], up = []; for (const q of s){ while (lo.length > 1 && cr(lo[lo.length-2], lo[lo.length-1], q) <= 0) lo.pop(); lo.push(q); }
+  for (let i = s.length-1; i >= 0; i--){ const q = s[i]; while (up.length > 1 && cr(up[up.length-2], up[up.length-1], q) <= 0) up.pop(); up.push(q); } lo.pop(); up.pop(); return lo.concat(up); }
+function walkway(g, p){ const w = p.w, d = w - 3.7;                                                                             // the walkway on the sheet: a wall on each edge, a dense deck between them, pillars in step, a bench now and then, landings where it meets an island
+  const lay = (k, col) => { g.strokeStyle = col; g.fillStyle = col; g.lineWidth = Math.max(.5, 2*(w-k)); g.lineJoin = 'round'; for (const l of p.lines){ g.beginPath(); pth(g, l); g.stroke(); } for (const [x, y, a, h] of p.lands){ g.save(); g.translate(x, y); g.rotate(a); g.fillRect(-h+k, -h+k, 2*(h-k), 2*(h-k)); g.restore(); } };
+  lay(0, NIGHT); lay(1, HAIR); lay(3, NIGHT); lay(3.7, PAPER); g.strokeStyle = NIGHT; g.lineJoin = 'miter';
+  for (const [x, y, a, h] of p.lands){ const e = h - 3.7; g.save(); g.translate(x, y); g.rotate(a); g.lineWidth = .35; g.beginPath(); for (let i = -e; i <= e; i += 5.2){ g.moveTo(i, -e); g.lineTo(i, e); g.moveTo(-e, i); g.lineTo(e, i); } g.stroke(); g.restore(); }
+  for (const l of p.lines){ let carry = 0, k = 0; const marks = []; g.lineWidth = .4; g.beginPath();
+    for (let i = 1; i < l.length; i++){ const A = l[i-1], B = l[i], D = Math.hypot(B[0]-A[0], B[1]-A[1]) || 1, ux = (B[0]-A[0])/D, uy = (B[1]-A[1])/D; let t = 2.6 - carry; for (; t <= D; t += 2.6){ const x = A[0]+ux*t, y = A[1]+uy*t; g.moveTo(x - uy*d, y + ux*d); g.lineTo(x + uy*d, y - ux*d); if (++k % 7 === 0) marks.push([x, y, Math.atan2(uy, ux), k]); } carry = D - (t - 2.6); }
+    g.stroke();
+    for (const [x, y, a, k] of marks){ g.save(); g.translate(x, y); g.rotate(a); for (const s of [-1, 1]){ g.fillStyle = PAPER; g.fillRect(-2.6, s*(d-3.4) - 2.6, 5.2, 5.2); g.fillStyle = NIGHT; g.fillRect(-1.3, s*(d-3.4) - 1.3, 2.6, 2.6); }
+      if (k % 28 === 14 && d > 10){ const s = k % 56 === 14 ? 1 : -1; g.fillStyle = PAPER; g.fillRect(-7, s*(d-9) - 1.9, 14, 3.8); g.lineWidth = .6; g.strokeRect(-7, s*(d-9) - 1.9, 14, 3.8); } g.restore(); } } }
+function gate(g, q, an, w){ const t = TW + 2.5, d = w - 3.7; g.save(); g.translate(q[0], q[1]); g.rotate(an);                    // the walkway runs into the island: the wall opens to its width, the deck goes through, a jamb on each side, a threshold, and the access mark inside
+  g.fillStyle = PAPER; g.fillRect(-3, -d, t + 3, 2*d); g.strokeStyle = NIGHT; g.lineWidth = .4; g.beginPath(); for (let x = -3; x <= t - 1; x += 2.6){ g.moveTo(x, -d); g.lineTo(x, d); } g.stroke();
+  g.lineWidth = 1.7; g.beginPath(); g.moveTo(-3, -d); g.lineTo(t, -d); g.moveTo(-3, d); g.lineTo(t, d); g.stroke(); g.lineWidth = 1; g.beginPath(); g.moveTo(t, -d); g.lineTo(t, d); g.stroke(); g.restore(); tri(g, q[0] + Math.cos(an)*(t + 10), q[1] + Math.sin(an)*(t + 10), an); }
+function doors(g){ g.strokeStyle = NIGHT; for (const e of SV.wins){ if (e.v !== 2) continue; g.save(); g.translate(e.x, e.y); g.rotate(e.rot); g.lineWidth = 1; g.beginPath(); g.moveTo(e.a, TW); g.lineTo(e.a, TW + e.wl); g.stroke(); g.lineWidth = .45; g.beginPath(); g.arc(e.a, TW, e.wl, 0, Math.PI/2); g.stroke(); g.restore(); } }   // a door is a leaf and its swing
+function partitions(g){ g.save(); g.strokeStyle = NIGHT; g.lineCap = 'butt';          // interior walls on the sheet: every joint between two rooms is a partition with a door in its middle
+  for (const [a, b2, c, d] of SV.joints){ const L = Math.hypot(c-a, d-b2); if (L < 6) continue; const ux = (c-a)/L, uy = (d-b2)/L, dw = Math.min(9, L*.3), m0 = L/2 - dw/2, m1 = L/2 + dw/2, an = Math.atan2(uy, ux);
+    g.lineWidth = 1.5; g.beginPath(); if (L > 22){ g.moveTo(a, b2); g.lineTo(a+ux*m0, b2+uy*m0); g.moveTo(a+ux*m1, b2+uy*m1); g.lineTo(c, d); } else { g.moveTo(a, b2); g.lineTo(c, d); } g.stroke();
+    if (L > 22){ g.lineWidth = .45; g.beginPath(); g.moveTo(a+ux*m0, b2+uy*m0); g.lineTo(a+ux*m0 - uy*dw, b2+uy*m0 + ux*dw); g.stroke(); g.beginPath(); g.arc(a+ux*m0, b2+uy*m0, dw, an, an + Math.PI/2); g.stroke(); } } g.restore(); }
+function joints(g, lw){ g.strokeStyle = PAPER; g.lineWidth = lw; g.lineCap = 'butt'; g.beginPath(); for (const [a, b, c, d] of SV.joints){ g.moveTo(a, b); g.lineTo(c, d); } g.stroke(); }                                   // one ruled joint between two rooms, as clean as a wall
+function build(){
+  if (!START) [...LAY.map(l => l[0]), bldC].forEach(c => { c.width = cv.width; c.height = cv.height; });
+  const start = i => { if (START) return START(i); const g = LAY[i][1]; g.setTransform(dpr,0,0,dpr,0,0); g.lineCap = 'butt'; return g; };
+  let g = start(0);                                         // 1. construction: the axes and chords of the strokes, run to the edge of the paper
+  for (const [a, b, c] of SV.axes){ const dx = b[0]-a[0], dy = b[1]-a[1], L = Math.hypot(dx, dy), ux = dx/L, uy = dy/L, E = Math.max(W, H); g.strokeStyle = NIGHT; g.lineWidth = .4; g.globalAlpha = .75; g.setLineDash(c ? [1, 3] : [16, 4, 2, 4]);
+    g.beginPath(); g.moveTo(a[0]-ux*E, a[1]-uy*E); g.lineTo(b[0]+ux*E, b[1]+uy*E); g.stroke(); g.setLineDash([]); g.lineWidth = .6; g.globalAlpha = 1; for (const q of [a, b]){ g.beginPath(); g.moveTo(q[0]-uy*7, q[1]+ux*7); g.lineTo(q[0]+uy*7, q[1]-ux*7); g.stroke(); g.beginPath(); g.arc(q[0], q[1], 2.4, 0, 7); g.stroke(); } }
+  g = start(1);                                             // 2. tracing: circles and arcs the strokes were struck from, and veils
+  for (const [x, y, w, h, a] of SV.veils){ g.save(); g.translate(x, y); g.rotate(a); g.globalAlpha = .55; g.fillStyle = LAVW; g.fillRect(-w, -h, 2*w, 2*h); g.globalAlpha = .9; g.strokeStyle = LAV; g.lineWidth = .6; g.strokeRect(-w, -h, 2*w, 2*h); g.restore(); } g.globalAlpha = 1;
+  for (const [x, y, r, a0, arc] of SV.circles){ g.strokeStyle = NIGHT; g.lineWidth = .4; g.globalAlpha = .8; g.beginPath(); if (arc) g.arc(x, y, r, a0 - .5, a0 + .5); else g.arc(x, y, r, 0, 7); g.stroke();
+    if (!arc){ g.setLineDash([2, 3]); g.beginPath(); g.arc(x, y, r*1.42, a0 - 1.2, a0 + 1.5); g.stroke(); g.setLineDash([]); g.beginPath(); for (let k = 0; k < 24; k++){ const t = a0 + k*TAU/24, l = k % 6 ? 4 : 9; g.moveTo(x + Math.cos(t)*r, y + Math.sin(t)*r); g.lineTo(x + Math.cos(t)*(r+l), y + Math.sin(t)*(r+l)); } g.stroke();
+      g.beginPath(); g.moveTo(x-8, y); g.lineTo(x+8, y); g.moveTo(x, y-8); g.lineTo(x, y+8); g.stroke(); } } g.globalAlpha = 1;
+  g = start(2);                                             // 3. ground: contour lines and water
+  g.strokeStyle = GREY; g.lineWidth = .45; SV.cont.forEach((ls, k) => { g.globalAlpha = Math.max(.2, .75 - .075*k); g.beginPath(); ls.forEach(p => pth(g, p, Math.hypot(p[0][0]-p[p.length-1][0], p[0][1]-p[p.length-1][1]) < 8)); g.stroke(); });
+  g.globalAlpha = .6; g.lineWidth = .45; g.setLineDash([11, 4, 2, 4]); SV.water.forEach(([x0, x1, y]) => { g.lineDashOffset = (y*1.7) % 21; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); }); g.setLineDash([]); g.globalAlpha = 1;
+  g = start(3);                                             // 4. trees, garden stipple, terrace walls
+  g.fillStyle = NIGHT; g.globalAlpha = .55; for (const [x, y] of SV.dots) g.fillRect(x, y, .8, .8); g.globalAlpha = 1; g.strokeStyle = NIGHT;
+  for (const [x, y, r, a] of SV.trees){ g.lineWidth = .4; g.globalAlpha = .55; g.beginPath(); for (let i = 0; i < 8; i++){ const t = a + i*.79, l = r*(.55 + .45*((i*37 + (x|0)) % 10)/10); g.moveTo(x, y); g.lineTo(x + Math.cos(t)*l, y + Math.sin(t)*l); } g.stroke(); g.globalAlpha = .45; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); } g.globalAlpha = 1;
+  for (const [x, y, a] of SV.stands){ g.strokeStyle = NIGHT; g.globalAlpha = .85; for (let k = 0; k < 6; k++){ g.lineWidth = k ? .5 : .9; g.beginPath(); g.arc(x, y, 12 + k*4.5, a + Math.PI - 1.1, a + Math.PI + 1.1); g.stroke(); } g.beginPath(); for (const s of [-1, 1]){ g.moveTo(x + Math.cos(a + Math.PI + s*1.1)*12, y + Math.sin(a + Math.PI + s*1.1)*12); g.lineTo(x + Math.cos(a + Math.PI + s*1.1)*34.5, y + Math.sin(a + Math.PI + s*1.1)*34.5); } g.stroke(); g.globalAlpha = 1; }
+  for (const [x, y, r] of SV.oaks){ g.fillStyle = PAPER; g.strokeStyle = NIGHT; g.globalAlpha = .9; g.lineWidth = .6; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); g.lineWidth = .5; g.beginPath(); g.moveTo(x - r*.62, y); g.lineTo(x + r*.62, y); g.moveTo(x, y - r*.62); g.lineTo(x, y + r*.62); g.stroke(); } g.globalAlpha = 1;
+  for (const k of [1, 3]) for (const p of SV.cont[k]) for (let i = 20; i + 46 < p.length; i += 150){ g.strokeStyle = NIGHT; g.lineWidth = 1.3; g.beginPath(); g.moveTo(p[i][0], p[i][1]); for (let j = i+1; j < i+46; j++) g.lineTo(p[j][0], p[j][1]); g.stroke();
+    g.lineWidth = .45; g.beginPath(); for (let j = i+2; j < i+44; j += 4){ const dx = p[j+1][0]-p[j][0], dy = p[j+1][1]-p[j][1], l = Math.hypot(dx, dy) || 1; g.moveTo(p[j][0], p[j][1]); g.lineTo(p[j][0] + dy/l*3.4, p[j][1] - dx/l*3.4); } g.stroke(); }
+  g = start(4);                                             // 5. how you get here: arrivals, jetties, steps, walkways, access marks
+  for (const [a, b, c, d] of SV.streets){ const L = Math.hypot(c-a, d-b) || 1, nx = -(d-b)/L, ny = (c-a)/L, w = 7; g.fillStyle = PAPER; g.beginPath(); g.moveTo(a+nx*w, b+ny*w); g.lineTo(c+nx*w, d+ny*w); g.lineTo(c-nx*w, d-ny*w); g.lineTo(a-nx*w, b-ny*w); g.closePath(); g.fill();   // a street: kerbs and a dashed centre line
+    g.strokeStyle = NIGHT; g.lineWidth = .8; g.beginPath(); for (const s of [-1, 1]){ g.moveTo(a+nx*w*s, b+ny*w*s); g.lineTo(c+nx*w*s, d+ny*w*s); } g.stroke(); g.lineWidth = .45; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); g.setLineDash([]); }
+  for (const r of SV.arr){ const P = t => [r.a[0]+r.ux*t, r.a[1]+r.uy*t], nx = -r.uy, ny = r.ux; strip(g, P(0), P(r.shore), 0);
+    g.strokeStyle = NIGHT; g.lineWidth = .7; g.setLineDash([6, 3]); for (const o of [-2.6, 2.6]){ g.beginPath(); g.moveTo(P(r.shore)[0]+nx*o, P(r.shore)[1]+ny*o); g.lineTo(r.b[0]+nx*o, r.b[1]+ny*o); g.stroke(); } g.setLineDash([]);
+    for (const t of r.st){ g.lineWidth = .5; g.beginPath(); for (let k = 0; k < 6; k++){ const q = P(t + k*1.7 - 4); g.moveTo(q[0]+nx*5, q[1]+ny*5); g.lineTo(q[0]-nx*5, q[1]-ny*5); } g.stroke(); }
+    if (r.shore > 6){ const q = P(r.shore); pad(g, q[0], q[1], Math.atan2(r.uy, r.ux), 15, 24); } tri(g, r.b[0]-r.ux*9, r.b[1]-r.uy*9, Math.atan2(r.uy, r.ux)); }
+  for (const [a, b] of SV.walks){ strip(g, a, b, 7); const an = Math.atan2(b[1]-a[1], b[0]-a[0]); pad(g, a[0], a[1], an, 13, 13); pad(g, b[0], b[1], an, 13, 13); }
+
+  for (const c of SV.clusters){ if (!c.r) continue; g.strokeStyle = NIGHT; g.lineWidth = .7; g.setLineDash([3, 3]); g.beginPath(); g.arc(c.cx, c.cy, c.r, 0, 7); g.stroke(); g.setLineDash([]); g.save(); g.clip(); g.lineWidth = .35; g.globalAlpha = .7; g.beginPath(); for (let i = -c.r; i < c.r; i += 4){ g.moveTo(c.cx+i, c.cy-c.r); g.lineTo(c.cx+i, c.cy+c.r); g.moveTo(c.cx-c.r, c.cy+i); g.lineTo(c.cx+c.r, c.cy+i); } g.stroke(); g.restore(); g.globalAlpha = 1; }
+  if (START) return;
+  const b = BLD; b.setTransform(1,0,0,1,0,0);               // 0. the building: line weights instead of a cast shadow
+  tintTo(mC, NIGHT, bC); b.globalAlpha = .07; b.drawImage(xC, 2*dpr, 2*dpr); b.globalAlpha = 1;                                // a short wash of diluted ink, nothing more
+  b.setTransform(dpr,0,0,dpr,0,0); SV.paths.forEach(p => walkway(b, p)); b.setTransform(1,0,0,1,0,0);                             // walkways are built things, and the islands sit on them
+  tintTo(mC, INK); b.drawImage(xC,0,0); erode(mC,e1C,E1,1.3*KL*dpr); tintTo(e1C, hatch); b.drawImage(xC,0,0); erode(e1C,e2C,E2,2.6*WK*dpr); tintTo(e2C, INK); b.drawImage(xC,0,0); erode(e2C,e1C,E1,1*KL*dpr); tintTo(e1C, PAPER); b.drawImage(xC,0,0);
+  erode(e1C,e2C,E2,2.3*WK*dpr); tintTo(e2C, INK); b.drawImage(xC,0,0); erode(e2C,e1C,E1,1*KL*dpr); tintTo(e1C, PAPER); b.drawImage(xC,0,0); clipTo(b, nC, mC, e1C);                        // poche, floor, openings
+  b.setTransform(dpr,0,0,dpr,0,0); for (const I of SV.big) for (const p of I.voids){ b.save(); b.beginPath(); pth(b, p, true); b.clip(); b.strokeStyle = GREY; b.globalAlpha = .45; b.lineWidth = .35; b.beginPath(); const x0 = I.x0*G, x1 = I.x1*G, y0 = I.y0*G, y1 = I.y1*G; for (let i = x0; i < x1; i += 5){ b.moveTo(i, y0); b.lineTo(i, y1); } for (let i = y0; i < y1; i += 5){ b.moveTo(x0, i); b.lineTo(x1, i); } b.stroke(); b.restore(); } for (const p of SV.paths) for (const [q, an] of p.acc) gate(b, q, an, p.w); doors(b);
+  const [pC, PG] = mk(); pC.width = cv.width; pC.height = cv.height; PG.setTransform(dpr,0,0,dpr,0,0); partitions(PG); PG.setTransform(1,0,0,1,0,0); PG.globalCompositeOperation = 'destination-in'; PG.drawImage(e1C, 0, 0); b.setTransform(1,0,0,1,0,0); b.drawImage(pC, 0, 0); b.setTransform(dpr,0,0,dpr,0,0); }
+function label(g, O, name, sub, u){ g.strokeStyle = NIGHT; g.lineWidth = .7*u; g.beginPath(); g.moveTo(O.px, O.py); g.lineTo(O.lx, O.ly); g.lineTo(O.lx + (O.la === 'left' ? 1 : -1)*118*u, O.ly); g.stroke();
+  g.fillStyle = NIGHT; g.beginPath(); g.arc(O.px, O.py, 2.2*u, 0, 7); g.fill(); g.textAlign = O.la; g.font = `400 ${9.5*u}px ${BODY}`; const w2 = g.measureText(sub).width; g.font = `italic 500 ${15*u}px ${BODY}`; const w1 = Math.max(w2, g.measureText(name).width) + 6*u;
+  g.fillStyle = PAPER; g.globalAlpha *= .86; g.fillRect(O.la === 'left' ? O.lx : O.lx - w1, O.ly - 21*u, w1, 20*u); g.fillRect(O.la === 'left' ? O.lx : O.lx - w1, O.ly + 2*u, w1, 14*u); g.globalAlpha /= .86; g.fillStyle = NIGHT; g.fillText(name, O.lx + (O.la === 'left' ? 2 : -2)*u, O.ly - 6*u); g.font = `400 ${9.5*u}px ${BODY}`; g.fillText(sub, O.lx + (O.la === 'left' ? 2 : -2)*u, O.ly + 13*u); }
+function notes(seg, ex, a, tt){                             // annotations: names, dimensions, walkway and access names, room tags, frame, north, scale, title block
+  const u = UU(), f = (st, px) => `${st} ${px*u}px ${BODY}`, m = 20*u, g = CT, n0 = v => Math.round(v).toLocaleString('en-US').replace(/,/g, ' '), M = SV.M, rb = RB(), rt = RT(); if (a <= 0 || NOLAB) return; g.globalAlpha = a;
+  if (LYR.names) for (const I of SV.named) label(g, I, I.name, I.sub, u);
+  if (LYR.names) for (const c of [...SV.clusters, ...SV.overlays]) label(g, c, c.name, c.subT, u);
+  g.font = f('400', 8.5); g.fillStyle = NIGHT; g.strokeStyle = NIGHT; g.lineWidth = .5*u;
+  for (const I of SV.named){ if ((seg && ex > .001) || !S.plan || !LYR.dims) continue; const x0 = I.x0*G, x1 = I.x1*G, y0 = I.y0*G, y1 = I.y1*G, yb = I.dh, xl = I.dv; g.textAlign = 'center';   // overall dimensions, on clear ground only
+    if (yb != null){ g.beginPath(); g.moveTo(x0, yb); g.lineTo(x1, yb); g.moveTo(x0, yb-4*u); g.lineTo(x0, yb+4*u); g.moveTo(x1, yb-4*u); g.lineTo(x1, yb+4*u); g.stroke(); const t1 = n0((x1-x0)*M) + ' m', w1 = g.measureText(t1).width; g.fillStyle = PAPER; g.fillRect((x0+x1)/2 - w1/2 - 3, yb-5*u, w1+6, 10*u); g.fillStyle = NIGHT; g.fillText(t1, (x0+x1)/2, yb+3*u); }
+    if (xl != null){ g.beginPath(); g.moveTo(xl, y0); g.lineTo(xl, y1); g.moveTo(xl-4*u, y0); g.lineTo(xl+4*u, y0); g.moveTo(xl-4*u, y1); g.lineTo(xl+4*u, y1); g.stroke(); g.save(); g.translate(xl, (y0+y1)/2); g.rotate(-Math.PI/2); const t2 = n0((y1-y0)*M) + ' m', w2 = g.measureText(t2).width; g.fillStyle = PAPER; g.fillRect(-w2/2-3, -5*u, w2+6, 10*u); g.fillStyle = NIGHT; g.fillText(t2, 0, 3*u); g.restore(); } }
+  const along = (a, b, t, off) => { off = off || 11*u; let an = Math.atan2(b[1]-a[1], b[0]-a[0]); if (Math.abs(an) > Math.PI/2) an += Math.PI; g.save(); g.translate((a[0]+b[0])/2, (a[1]+b[1])/2); g.rotate(an); g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = PAPER; g.lineWidth = 2.6*u; g.strokeText(t, 0, -off); g.fillStyle = NIGHT; g.fillText(t, 0, -off); g.restore(); };
+  SV.walks.forEach((w, i) => along(w[0], w[1], `W${i+1} · ${n0(Math.hypot(w[0][0]-w[1][0], w[0][1]-w[1][1])*M)} m`));
+  SV.paths.forEach((p, i) => { const k = (p.pts.length/2)|0; if (p.lab) along(p.pts[Math.max(0, k-3)], p.pts[Math.min(p.pts.length-1, k+3)], `W${i+1} · ${n0(p.len)} m`, p.w + 5*u); });
+  SV.paths.filter(p => p.arrive).forEach((p, i) => { const e = p.pts.reduce((a, q) => Math.min(q[0], q[1], W-q[0], H-q[1]) < Math.min(a[0], a[1], W-a[0], H-a[1]) ? q : a, p.pts[0]), tx0 = 'Access ' + 'ABCDEF'[SV.arr.length + i], x = clamp(e[0], m + 46*u, W - m - 46*u), y = clamp(e[1], m + rt + 30*u, H - m - rb - 30*u) - 13*u;
+    g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = PAPER; g.lineWidth = 2.6*u; g.font = f('600', 8.5); g.strokeText(tx0, x, y); g.fillStyle = NIGHT; g.fillText(tx0, x, y); g.font = f('400', 8.5); });
+  SV.arr.forEach((r, i) => { g.textAlign = r.ux >= 0 ? 'right' : 'left'; g.fillText('Access ' + 'ABC'[i], r.b[0] - r.ux*16*u - r.uy*10*u, r.b[1] - r.uy*16*u + r.ux*10*u + 3*u); });
+  if (LYR.tags && S.plan && seg && ex <= .001) for (const r of SV.rooms){ if (r.fam === 'served' || r.ay > H - rb - 12*u || r.ay < rt + 12*u || r.ax < 30*u || r.ax > W - 30*u) continue; const sx = r.al === 'left' ? 1 : -1, t = (r.fam === 'shared' ? 'Common room' : r.prog) + ' · ' + n0(r.m2) + ' m²';                                     // programme tags on short leaders
+    g.strokeStyle = NIGHT; g.lineWidth = .5*u; g.beginPath(); g.moveTo(r.cx, r.cy); g.lineTo(r.ax, r.ay); g.lineTo(r.ax + sx*9*u, r.ay); g.stroke(); g.fillStyle = r.fam === 'servant' ? PAPER : NIGHT; g.beginPath(); g.arc(r.cx, r.cy, 1.6*u, 0, 7); g.fill();
+    g.textAlign = r.al; g.font = f('500', 8.5); const w = g.measureText(t).width; g.fillStyle = PAPER; g.fillRect(r.ax + sx*10*u - (sx < 0 ? w : 0) - 1, r.ay - 5.5*u, w + 2, 10*u); g.fillStyle = NIGHT; g.fillText(t, r.ax + sx*10*u, r.ay + 3*u); }
+  const F = SV.frag; if (F && LYR.detail && !seg && S.plan){ const br = F.rooms.reduce((q, r) => r.n > q.n ? r : q, F.rooms[0]), s = 150*u, fx = m + 16*u, fy = m + rt + 16*u, src = 75, qx = br.cx - src/2, qy = br.cy - src/2;                   // a fragment, cut out and enlarged
+    g.fillStyle = PAPER; g.fillRect(fx, fy, s, s); g.drawImage(bldC, qx*dpr, qy*dpr, src*dpr, src*dpr, fx, fy, s, s); g.strokeStyle = NIGHT; g.lineWidth = 1*u; g.strokeRect(fx, fy, s, s); g.lineWidth = .5*u; g.setLineDash([3, 3]); g.strokeRect(qx, qy, src, src);
+    g.beginPath(); g.moveTo(fx+s, fy); g.lineTo(qx+src, qy); g.moveTo(fx, fy+s); g.lineTo(qx, qy+src); g.stroke(); g.setLineDash([]); g.fillStyle = NIGHT; g.textAlign = 'left'; g.font = f('700', 9.5); g.fillText('A', qx + 3*u, qy - 4*u); g.fillRect(fx, fy, 16*u, 16*u); g.fillStyle = PAPER; g.fillText('A', fx + 4.5*u, fy + 11.5*u); g.fillStyle = NIGHT; g.font = f('400', 8.5);
+    g.fillText(`Detail A · the dashed frame on ${F.name}, enlarged twice · 1:${Math.round(PSC*src/s)}`, fx, fy + s + 12*u); }
+  if (LYR.tags && S.plan && seg && ex <= .001){ g.font = f('600', 7.4); g.textAlign = 'center'; for (const r of SV.rooms){ if (!r.lp || r.lp[1] > H - rb - 10*u || r.lp[1] < rt + 10*u) continue; const w = g.measureText(r.prog).width + 5*u; g.fillStyle = LAV; g.fillRect(r.lp[0] - w/2, r.lp[1] - 7.2*u, w, 9.6*u); g.fillStyle = NIGHT; g.fillText(r.prog, r.lp[0], r.lp[1]); } g.textAlign = 'left'; g.font = f('400', 8.5); }   // room names last, each on a clean patch of its own colour: nothing strikes them through
+  if (!LYR.sheet){ g.globalAlpha = 1; return; }
+  g.textAlign = 'center'; const nx = W - m - 44*u, ny = m + rt + 50*u; g.fillStyle = PAPER; g.fillRect(nx-28*u, ny-38*u, 56*u, 70*u); g.strokeStyle = NIGHT; g.beginPath(); g.arc(nx, ny, 19*u, 0, 7); g.stroke();
+  g.fillStyle = NIGHT; g.beginPath(); g.moveTo(nx, ny-19*u); g.lineTo(nx+6.5*u, ny+11*u); g.lineTo(nx, ny+5*u); g.closePath(); g.fill(); g.beginPath(); g.moveTo(nx, ny-19*u); g.lineTo(nx-6.5*u, ny+11*u); g.lineTo(nx, ny+5*u); g.closePath(); g.stroke(); g.font = f('700', 11); g.fillText('N', nx, ny-25*u);
+  const k = 1/M, BAR = 25*k < W*.42 ? [0, 2, 5, 10, 25] : 10*k < W*.42 ? [0, 1, 2, 5, 10] : [0, 1, 2, 5], bm = BAR[BAR.length-1], bx = SV.tbLeft ? W - m - bm*k - 62*u : m + 18*u, by = H - m - rb - 18*u; g.fillStyle = PAPER; g.fillRect(bx-8*u, by-30*u, bm*k + 56*u, 42*u);
+  BAR.forEach((v, i, arr) => { if (i < arr.length-1){ g.fillStyle = i % 2 ? PAPER : NIGHT; g.fillRect(bx+v*k, by-7*u, (arr[i+1]-v)*k, 5*u); g.strokeStyle = NIGHT; g.lineWidth = .8*u; g.strokeRect(bx+v*k, by-7*u, (arr[i+1]-v)*k, 5*u); } g.fillStyle = NIGHT; g.font = f('400', 9); g.fillText(v, bx+v*k, by-12*u); });
+  g.textAlign = 'left'; g.fillText('m', bx+bm*k+8*u, by-2*u);
+  const tw = 340*u, th = (seg ? 204 : 96)*u, tx = SV.tbLeft ? m : W - m - tw, ty = H - m - rb - th, x = tx + 16*u; let y = ty + 27*u;
+  g.fillStyle = PAPER; g.fillRect(tx, ty, tw, th); g.strokeStyle = NIGHT; g.lineWidth = 1*u; g.strokeRect(tx, ty, tw, th);
+  if (SV.sch.length && (W >= 700 || EXP)){ const sh = (24 + SV.sch.length*13)*u, sy = ty - sh - 6*u; let yy = sy + 16*u; g.fillStyle = PAPER; g.fillRect(tx, sy, tw, sh); g.strokeStyle = NIGHT; g.lineWidth = 1*u; g.strokeRect(tx, sy, tw, sh); g.fillStyle = NIGHT; g.font = f('700', 8.5); g.textAlign = 'left'; g.fillText('SCHEDULE OF ROOMS', x, yy); g.textAlign = 'right'; g.fillText('rooms · m²', tx+tw-16*u, yy);
+    for (const o of SV.sch){ yy += 13*u; swatch(g, o.fam, x, yy - 8*u, 12*u, 8*u, !seg); g.strokeStyle = NIGHT; g.lineWidth = .5*u; g.strokeRect(x, yy - 8*u, 12*u, 8*u); g.fillStyle = NIGHT; g.font = f('400', 9.5); g.textAlign = 'left'; g.fillText(o.k + (o.fam === 'servant' ? ' · servant' : ''), x + 20*u, yy); g.textAlign = 'right'; g.fillText(o.n + ' · ' + n0(o.m2) + ' m²', tx+tw-16*u, yy); } g.textAlign = 'left'; }
+  g.fillStyle = NIGHT; g.font = f('700', 17); g.fillText(SV.title + ' · ' + (seg ? (ex > .001 ? 'taken apart' : 'segmented') : 'plan'), x, y);
+  const all = SV.sum, nw = SV.walks.length + SV.paths.length; y += 19*u; g.font = f('400', 10.5); const ni = SV.named.length + SV.clusters.length; g.fillText(`${ni} island${ni === 1 ? '' : 's'} · ${SV.rooms.length} rooms · ${n0(all)} m² · ${nw} walkway${nw === 1 ? '' : 's'}`, x, y);
+  if (seg){ const p = exForce != null ? 1 : clamp(tt/1500, 0, 1); y += 9*u; g.beginPath(); g.moveTo(tx, y); g.lineTo(tx+tw, y); g.stroke();
+    for (const [fam, lb] of [['served', 'Served: painted with the Served brush'], ['servant', 'Servant: painted with the Servant brush'], ['shared', 'Shared: the served room at the heart'], ['circ', 'Circulation: painted with the Connector brush'], ['void', 'Common void: patio or court']]){ y += 16*u; swatch(g, fam, x, y-9.5*u, 18*u, 11.5*u); g.strokeStyle = NIGHT; g.lineWidth = .7*u; g.strokeRect(x, y-9.5*u, 18*u, 11.5*u);
+      g.fillStyle = NIGHT; g.font = f('400', 10.5); g.fillText(lb, x+26*u, y); g.textAlign = 'right'; g.fillText(n0(SV.tot[fam]*p) + ' m²', tx+tw-16*u, y); g.textAlign = 'left'; } }
+  y = ty + th - 12*u; g.beginPath(); g.moveTo(tx, y-16*u); g.lineTo(tx+tw, y-16*u); g.stroke(); g.font = f('700', 8.5); g.fillStyle = NIGHT; g.fillText('miaws.com', x, y); g.textAlign = 'right';
+  g.fillText('1:' + PSC + ' · ' + S.paper + ' · ' + (new URLSearchParams(location.search).get('date') || new Date().toISOString().slice(0, 10)), tx+tw-16*u, y); g.textAlign = 'left'; g.globalAlpha = 1; }
+const fillP = r => r.fam === 'servant' ? NIGHT : LAVW;   // the printed plan: lilac wash for served and shared rooms, solid black poche for servant rooms
+function printFill(g){ for (const r of SV.rooms){ g.beginPath(); r.loops.forEach(p => pth(g, p, true)); g.fillStyle = fillP(r); g.fill(); g.strokeStyle = fillP(r); g.lineWidth = 1.2; g.stroke(); if (r.fam === 'shared'){ g.save(); g.clip(); hatchL(g, r.x0*G-4, r.y0*G-4, (r.x1-r.x0)*G+8, (r.y1-r.y0)*G+8, 4); g.restore(); } } partitions(g); }
+function swatch(g, fam, x, y, w, h, pr){ g.fillStyle = pr ? (fam === 'servant' ? NIGHT : LAVW) : fam === 'served' ? LAV : fam === 'servant' ? SERV : fam === 'circ' ? PAPER : LAVW; g.fillRect(x, y, w, h);
+  if (fam === 'circ'){ g.strokeStyle = NIGHT; g.lineWidth = .4; g.beginPath(); for (let i = x + 1.4; i < x + w; i += 2.6){ g.moveTo(i, y); g.lineTo(i, y+h); } g.stroke(); }
+  if (fam === 'shared'){ g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); hatchL(g, x, y, w, h, 4); g.restore(); } }
+function hatchL(g, x, y, w, h, d){ g.strokeStyle = NIGHT; g.lineWidth = .5; g.beginPath(); for (let i = -h; i < w; i += d){ g.moveTo(x+i, y+h); g.lineTo(x+i+h, y); } g.stroke(); }
+function flat(tt){                                         // the segmented plan: the rooms are coloured inside the very walls of the plan, clipped to its floor
+  const n = exForce != null ? 1e9 : Math.floor(tt/16); if (sgOK && sgN === Math.min(n, SV.rooms.length)) return; sgC.width = cv.width; sgC.height = cv.height; SG.setTransform(dpr,0,0,dpr,0,0); SG.lineJoin = 'round';
+  SV.rooms.forEach((r, i) => { if (i > n) return; const col = r.fam === 'served' ? LAV : r.fam === 'servant' ? SERV : LAVW; SG.beginPath(); r.loops.forEach(p => pth(SG, p, true)); SG.fillStyle = col; SG.fill(); SG.strokeStyle = col; SG.lineWidth = 1.2; SG.stroke();
+    if (r.fam === 'shared'){ SG.save(); SG.clip(); hatchL(SG, r.x0*G-4, r.y0*G-4, (r.x1-r.x0)*G+8, (r.y1-r.y0)*G+8, 4); SG.restore(); } });
+  joints(SG, 2.2); SG.setTransform(1,0,0,1,0,0); SG.globalCompositeOperation = 'destination-in'; SG.drawImage(e1C, 0, 0); SG.globalCompositeOperation = 'source-over'; sgN = Math.min(n, SV.rooms.length); sgOK = true; }
+function pieces(ex, tt, clean){                                    // the island comes apart into its rooms, then settles with one constant joint
+  const apart = ex > .001;
+  if (!clean) for (const I of SV.big) for (const p of I.voids.concat(I.court ? [I.court] : [])){ CT.beginPath(); pth(CT, p, true); CT.fillStyle = LAVW; CT.fill(); }
+  if (apart){ CT.strokeStyle = GREY; CT.lineWidth = .7; CT.setLineDash([4, 3]); CT.beginPath(); for (const I of SV.big) I.loops.forEach(p => pth(CT, p, true)); CT.stroke(); CT.setLineDash([]); }
+  SV.rooms.forEach((r, i) => { if (exForce == null && vS == null && tt < i*16){ dirty = true; return; } if (vS != null && tt < i*16) return;
+    CT.save(); CT.translate(r.vx*ex, r.vy*ex); const path = () => { CT.beginPath(); r.loops.forEach(p => pth(CT, p, true)); };
+    CT.globalAlpha = clean ? 0 : 1; path(); CT.fillStyle = r.fam === 'served' ? LAV : r.fam === 'servant' ? SERV : LAVW; CT.fill();
+    if (r.fam === 'shared'){ CT.save(); CT.clip(); hatchL(CT, r.x0*G-4, r.y0*G-4, (r.x1-r.x0)*G+8, (r.y1-r.y0)*G+8, 4); CT.restore(); path(); }
+    if (apart){ CT.strokeStyle = NIGHT; CT.lineWidth = 1.2; CT.stroke(); } else { CT.strokeStyle = CT.fillStyle; CT.lineWidth = 1; CT.lineJoin = 'round'; CT.stroke(); }   // settled: a paper joint of constant width
+    CT.globalAlpha = 1; if (S.plan && LYR.furniture) drawFurn(CT, r, r.fam === 'servant' ? PAPER : NIGHT, r.fam === 'servant' ? 1.1 : .5);
+
+    if (r.size && r.m2 > 70 && apart){ const u = UU(); CT.textAlign = 'center'; CT.lineJoin = 'round'; CT.strokeStyle = LAV; CT.lineWidth = 2.6*u; CT.fillStyle = NIGHT; CT.font = `700 ${8.6*u}px ${BODY}`; const lx = r.lp ? r.lp[0] : r.cx, ly = r.lp ? r.lp[1] - 4*u : r.cy; CT.strokeText(r.size, lx, ly - 1*u); CT.fillText(r.size, lx, ly - 1*u);
+      CT.font = `500 ${6.4*u}px ${BODY}`; const m = Math.round(r.m2) + ' m²'; CT.strokeText(m, lx, ly + 6.5*u); CT.fillText(m, lx, ly + 6.5*u); CT.textAlign = 'left'; }
+    CT.restore(); });
+  if (!apart){ if (!clean) joints(CT, 2.4); CT.globalAlpha = clean ? 0 : 1; CT.strokeStyle = NIGHT; CT.lineWidth = 1.5; CT.lineJoin = 'round'; CT.beginPath(); for (const I of SV.big) I.loops.forEach(p => pth(CT, p, true)); CT.stroke(); CT.globalAlpha = 1;
+    if (S.plan) for (const [s, r] of SV.links){ CT.strokeStyle = NIGHT; CT.lineWidth = .8; CT.setLineDash([3, 2]); CT.beginPath(); CT.moveTo(s.cx, s.cy); CT.lineTo(r.cx, r.cy); CT.stroke(); CT.setLineDash([]); CT.fillStyle = PAPER; CT.beginPath(); CT.arc(r.cx, r.cy, 2, 0, 7); CT.fill(); CT.stroke(); } } }
+function renderCarto(now){
+  const tf = vF != null ? vF : now - fzT, seg = S.fz === 2, tt = vS != null ? vS : now - segT, al = k => seg ? 1 : clamp((tf - k*BEAT)/140, 0, 1); let ex = 0;
+  const ta = apT ? now - apT : -1; if (seg) ex = exForce != null ? exForce : ta < 0 ? 0 : ta < 700 ? out(ta/700) : ta < 2100 ? 1 : ta < 2900 ? 1 - out((ta-2100)/800) : 0; if (ta > 2950) apT = 0;
+  if (vF == null && (tf < BEAT*8.5 || (seg && exForce == null && (tt < 3100 || apT)))) dirty = true;
+  if (tf < 520){ ctx.globalAlpha = 1 - clamp(tf/520, 0, 1); if (ghC.width === cv.width) ctx.drawImage(ghC, 0, 0); dirty = true; } ctx.globalAlpha = clamp(tf/520, 0, 1); ctx.fillStyle = PAPER; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; const cl = LYR.sheet && !NOLAB; if (cl){ ctx.save(); ctx.beginPath(); ctx.rect(0, RT()*dpr, W*dpr, (H - RT() - RB())*dpr); ctx.clip(); }   // the sheet is printed to the edge of the paper
+  const f0 = clamp(tf/520, 0, 1); LAY.forEach((l, i) => { const a = LYR[LK[i]] ? al(i+1) : 0; if (a > 0){ ctx.globalAlpha = a * (seg && i < 2 ? .45 : 1); ctx.drawImage(l[0], 0, 0); } }); ctx.globalAlpha = 1;
+  const apart = seg && ex > .001;
+  if (!apart){ if (seg){ ctx.setTransform(dpr,0,0,dpr,0,0); for (const I of SV.big) for (const p of I.voids.concat(I.court ? [I.court] : [])){ ctx.beginPath(); pth(ctx, p, true); ctx.fillStyle = LAVW; ctx.fill(); } ctx.setTransform(1,0,0,1,0,0); }
+    if (LYR.walls){ ctx.globalAlpha = f0; ctx.drawImage(bldC, 0, 0); ctx.globalAlpha = 1; } if (seg){ flat(tt); ctx.drawImage(sgC, 0, 0); }
+    else if (LYR.walls && LYR.furniture){ const a6 = al(6); if (a6 > 0){ const [fC, FG] = mk(); fC.width = cv.width; fC.height = cv.height; FG.setTransform(dpr,0,0,dpr,0,0); printFill(FG); FG.setTransform(1,0,0,1,0,0); FG.globalCompositeOperation = 'destination-in'; FG.drawImage(e1C, 0, 0); ctx.globalAlpha = a6; ctx.drawImage(fC, 0, 0); ctx.globalAlpha = 1; } } }   // the rooms take their colour on the beat of the furniture layer
+  else { tintTo(bC, NIGHT); ctx.drawImage(xC,0,0); erode(bC,e2C,E2,1.1*dpr); tintTo(e2C, PAPER); ctx.drawImage(xC,0,0); tintTo(e2C, hatch); ctx.globalAlpha = .9; ctx.drawImage(xC,0,0); ctx.globalAlpha = 1; }
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  if (seg) pieces(ex, tt, S.plan && !apart); else { const a = S.plan && LYR.furniture ? al(6) : 0; if (a > 0){ ctx.globalAlpha = a; for (const r of SV.rooms) drawFurn(ctx, r, r.fam === 'servant' ? PAPER : NIGHT, r.fam === 'servant' ? 1.1 : .5); ctx.globalAlpha = 1; } }
+  if (cl){ ctx.restore(); ctx.setTransform(dpr,0,0,dpr,0,0); }
+  notes(seg, ex, al(7), tt); ctx.setTransform(1,0,0,1,0,0); }
+function SVGCtx(){ const out = [], st = []; let m = [1,0,0,1,0,0], d = '', clip = 0, nclip = 0, mute = false; const defs = [];
+  const P = (x, y) => (m[0]*x + m[2]*y + m[4]).toFixed(2) + ' ' + (m[1]*x + m[3]*y + m[5]).toFixed(2), sc = () => Math.sqrt(Math.abs(m[0]*m[3] - m[1]*m[2])), col = c => typeof c === 'string' ? c : 'url(#hatch)', esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const at = () => (g.globalAlpha < 1 ? ` opacity="${g.globalAlpha.toFixed(2)}"` : ''), on = () => !mute && g.globalAlpha > 0.001;
+  const g = { fillStyle:NIGHT, strokeStyle:NIGHT, lineWidth:1, globalAlpha:1, font:'10px sans-serif', textAlign:'left', textBaseline:'alphabetic', lineJoin:'miter', lineCap:'butt', lineDashOffset:0, dash:[],
+    get mute(){ return mute; }, set mute(v){ mute = v; }, out, defs, end(){ while (clip > 0){ out.push('</g>'); clip--; } },
+    save(){ st.push([m.slice(), g.fillStyle, g.strokeStyle, g.lineWidth, g.globalAlpha, g.font, g.textAlign, g.dash.slice(), clip]); },
+    restore(){ const s = st.pop(); if (!s) return; while (clip > s[8]){ out.push('</g>'); clip--; } [m, g.fillStyle, g.strokeStyle, g.lineWidth, g.globalAlpha, g.font, g.textAlign, g.dash] = s; },
+    setTransform(){ m = [1,0,0,1,0,0]; }, translate(x, y){ m = [m[0], m[1], m[2], m[3], m[0]*x + m[2]*y + m[4], m[1]*x + m[3]*y + m[5]]; },
+    rotate(a){ const c = Math.cos(a), s = Math.sin(a); m = [m[0]*c + m[2]*s, m[1]*c + m[3]*s, -m[0]*s + m[2]*c, -m[1]*s + m[3]*c, m[4], m[5]]; }, scale(x, y){ m = [m[0]*x, m[1]*x, m[2]*y, m[3]*y, m[4], m[5]]; },
+    setLineDash(a){ g.dash = a || []; }, beginPath(){ d = ''; }, closePath(){ d += 'Z'; }, moveTo(x, y){ d += 'M' + P(x, y); }, lineTo(x, y){ d += (d && !d.endsWith('Z') ? 'L' : 'M') + P(x, y); },
+    rect(x, y, w, h){ d += 'M' + P(x, y) + 'L' + P(x+w, y) + 'L' + P(x+w, y+h) + 'L' + P(x, y+h) + 'Z'; },
+    arc(x, y, r, a0, a1){ let da = a1 - a0; if (Math.abs(da) > TAU) da = TAU; const n = Math.max(6, Math.ceil(Math.abs(da)/.26)); for (let i = 0; i <= n; i++){ const a = a0 + da*i/n, q = P(x + Math.cos(a)*r, y + Math.sin(a)*r); d += (i || (d && !d.endsWith('Z')) ? 'L' : 'M') + q; } if (Math.abs(da) >= TAU - .001) d += 'Z'; },
+    ellipse(x, y, rx, ry, rot, a0, a1){ const n = 24; for (let i = 0; i <= n; i++){ const a = a0 + (Math.min(a1 - a0, TAU))*i/n, ex = Math.cos(a)*rx, ey = Math.sin(a)*ry, q = P(x + ex*Math.cos(rot) - ey*Math.sin(rot), y + ex*Math.sin(rot) + ey*Math.cos(rot)); d += (i ? 'L' : 'M') + q; } d += 'Z'; },
+    fill(rule){ if (on() && d) out.push(`<path d="${d}" fill="${col(g.fillStyle)}"${rule === 'evenodd' ? ' fill-rule="evenodd"' : ''}${at()}/>`); },
+    stroke(){ if (on() && d) out.push(`<path d="${d}" fill="none" stroke="${col(g.strokeStyle)}" stroke-width="${(g.lineWidth*sc()).toFixed(2)}" stroke-linejoin="${g.lineJoin}"${g.dash.length ? ` stroke-dasharray="${g.dash.map(v => (v*sc()).toFixed(1)).join(' ')}"` : ''}${at()}/>`); },
+    clip(rule){ const id = 'c' + (++nclip); defs.push(`<clipPath id="${id}"><path d="${d}"${rule === 'evenodd' ? ' clip-rule="evenodd"' : ''}/></clipPath>`); out.push(`<g clip-path="url(#${id})">`); clip++; },
+    fillRect(x, y, w, h){ const k = d; d = ''; g.rect(x, y, w, h); g.fill(); d = k; }, strokeRect(x, y, w, h){ const k = d; d = ''; g.rect(x, y, w, h); g.stroke(); d = k; },
+    text(s, x, y, halo){ if (!on()) return; const p = P(x, y).split(' '), a = Math.atan2(m[1], m[0])*180/Math.PI, fs = g.font.replace(/([\d.]+)px/, (_, v) => (v*sc()).toFixed(2) + 'px');
+      out.push(`<text x="${p[0]}" y="${p[1]}" style="font:${esc(fs).replace(/"/g, "'")}" text-anchor="${g.textAlign === 'center' ? 'middle' : g.textAlign === 'right' ? 'end' : 'start'}"${a ? ` transform="rotate(${a.toFixed(2)} ${p[0]} ${p[1]})"` : ''}${halo ? ` fill="none" stroke="${col(g.strokeStyle)}" stroke-width="${(g.lineWidth*sc()).toFixed(2)}" stroke-linejoin="round"` : ` fill="${col(g.fillStyle)}"`}${at()}>${esc(s)}</text>`); },
+    fillText(s, x, y){ g.text(s, x, y, false); }, strokeText(s, x, y){ g.text(s, x, y, true); }, measureText(s){ ctx.save(); ctx.font = g.font; const w = ctx.measureText(s); ctx.restore(); return w; }, drawImage(){} };
+  return g; }
+function sheetSVG(){                                        // the printed sheet, redrawn as vectors: same layers, paper size and scale
+  if (!SV) return ''; const g = SVGCtx(), seg = S.fz === 2, land = W >= H, pw = land ? PAPERS[S.paper][1] : PAPERS[S.paper][0], ph = land ? PAPERS[S.paper][0] : PAPERS[S.paper][1]; PSC = scaleFor(S.paper, SV.M); EXP = true; CT = g;
+  g.fillStyle = PAPER; g.fillRect(0, 0, W, H); if (LYR.sheet){ g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip(); }   // to the edge of the paper
+  START = i => { g.mute = !LYR[LK[i]]; g.globalAlpha = 1; g.setLineDash([]); g.lineCap = 'butt'; return g; }; build(); START = null; g.mute = false; g.globalAlpha = 1; g.setLineDash([]);
+  const wall = () => { g.beginPath(); for (const I of SV.big) I.loops.forEach(p => pth(g, p, true)); }, floor = () => { g.beginPath(); for (const I of SV.big) I.floor.forEach(p => pth(g, p, true)); }, fam = r => r.fam === 'served' ? LAV : r.fam === 'servant' ? SERV : LAVW;
+  { if (seg) for (const I of SV.big) for (const p of I.voids.concat(I.court ? [I.court] : [])){ g.beginPath(); pth(g, p, true); g.fillStyle = LAVW; g.fill(); }
+    SV.paths.forEach(p => walkway(g, p));
+    if (LYR.walls && SV.big.length){ let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; SV.big.forEach(I => { x0 = Math.min(x0, I.x0*G); y0 = Math.min(y0, I.y0*G); x1 = Math.max(x1, I.x1*G); y1 = Math.max(y1, I.y1*G); }); const hh = y1 - y0 + 8;
+      g.save(); wall(); g.fillStyle = HAIR; g.fill('evenodd'); g.clip('evenodd'); g.strokeStyle = GREY; g.lineWidth = .4; g.beginPath(); for (let i = x0 - hh - 4; i < x1 + 4; i += 3){ g.moveTo(i, y1 + 4); g.lineTo(i + hh, y0 - 4); } g.stroke(); g.restore();   // the wall is hatched with real lines, not with a tile
+      wall(); g.strokeStyle = NIGHT; g.lineWidth = 1; g.stroke(); floor(); g.fillStyle = PAPER; g.fill(); g.strokeStyle = NIGHT; g.lineWidth = .7; g.stroke();
+      g.save(); g.beginPath(); for (const I of SV.big){ I.loops.forEach(p => pth(g, p, true)); I.floor.forEach(p => pth(g, p, true)); } g.clip('evenodd');                      // windows and doors, only within the thickness of the wall
+      for (const e of SV.wins){ g.save(); g.translate(e.x, e.y); g.rotate(e.rot); g.fillStyle = PAPER; g.fillRect(e.a, -3, e.wl, TW + 6); g.strokeStyle = NIGHT; g.lineWidth = 1.1; g.beginPath(); g.moveTo(e.a, -1); g.lineTo(e.a, TW + 1); g.moveTo(e.a + e.wl, -1); g.lineTo(e.a + e.wl, TW + 1); g.stroke();
+        if (e.v === 0){ g.lineWidth = .5; g.beginPath(); for (const y of [.9, TW/2, TW - .9]){ g.moveTo(e.a, y); g.lineTo(e.a + e.wl, y); } g.stroke(); } g.restore(); } g.restore();
+      g.save(); floor(); g.clip(); if (!seg && LYR.furniture) printFill(g); else partitions(g); g.restore(); for (const p of SV.paths) for (const [q, an] of p.acc) gate(g, q, an, p.w); doors(g); }
+    if (seg){ g.save(); floor(); g.clip(); for (const r of SV.rooms){ g.beginPath(); r.loops.forEach(p => pth(g, p, true)); g.fillStyle = fam(r); g.fill(); g.strokeStyle = fam(r); g.lineWidth = 1.2; g.stroke(); if (r.fam === 'shared'){ g.save(); g.clip(); hatchL(g, r.x0*G-4, r.y0*G-4, (r.x1-r.x0)*G+8, (r.y1-r.y0)*G+8, 4); g.restore(); } } joints(g, 2.2); g.restore(); const k = exForce; exForce = 0; pieces(0, 1e9, true); exForce = k; }
+    else if (LYR.furniture) for (const r of SV.rooms) drawFurn(g, r, r.fam === 'servant' ? PAPER : NIGHT, r.fam === 'servant' ? 1.1 : .5); }
+  if (LYR.sheet) g.restore(); g.globalAlpha = 1; notes(seg, 0, 1, 1e9); g.end(); CT = ctx; EXP = false; const psc = PSC; PSC = SV.psc; dirty = true;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${pw}mm" height="${ph}mm" viewBox="0 0 ${W} ${H}" data-scale="${psc}"><defs>${g.defs.join('')}</defs>${g.out.join('')}</svg>`; }
+function vector(){ const s = sheetSVG(); let h = $('hoja'); if (!h){ h = document.createElement('div'); h.id = 'hoja'; document.body.appendChild(h); } h.innerHTML = s; let e = $('papel'); if (!e){ e = document.createElement('style'); e.id = 'papel'; document.head.appendChild(e); }
+  const P = PAPERS[S.paper]; e.textContent = `@page{size:${W >= H ? P[1] : P[0]}mm ${W >= H ? P[0] : P[1]}mm;margin:0}`; return s.length; }
+function settle(){ for (const e of els){ if (e.L === 'm' || e.L === 'b') apply(e, 1); else paint(layer(e), e, 1); } els = []; }
+let sayT = 0; function say(a, b){ const h = $('hint'); h.querySelector('h1').textContent = a; h.querySelector('p').textContent = b; h.classList.remove('off'); clearTimeout(sayT); sayT = setTimeout(() => h.classList.add('off'), 2800); }
+function freeze(instant){ if (S.fz) return; demo = null; end(); if (!strokes.length){ say('Nothing to print yet', 'Pick a brush and drag on the canvas first.'); return; }
+  S.pv = S.plan; S.plan = true; settle(); if (!instant){ dirty = true; try { draw(performance.now()); } catch (e){} ghC.width = cv.width; ghC.height = cv.height; GH.drawImage(cv, 0, 0); } try { survey(); build(); } catch (err){ SV = null; window.__err = String(err && err.stack || err); S.plan = S.pv; say('This drawing could not be printed', 'Undo the last stroke and print again.'); return; } S.fz = 1; fzT = performance.now() - (instant ? 1e6 : 0); if (!instant && !window.__vt) printSound(); document.body.classList.add('fz'); dirty = true;
+  if (window.__ev) LAYERS.forEach((n, k) => window.__ev.push(['layer', n, fzT + k*BEAT, 0, ''])); }
+function printSound(){ try { const A = window.__ac || (window.__ac = new (window.AudioContext || window.webkitAudioContext)()), t0 = A.currentTime + .02, d = 1.6, n = A.createBuffer(1, A.sampleRate*d, A.sampleRate), x = n.getChannelData(0);   // the plotter: a click, then the carriage gliding back and forth
+    for (let i = 0; i < x.length; i++) x[i] = Math.random()*2 - 1; const src = A.createBufferSource(); src.buffer = n; const bp = A.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 1.4; const g = A.createGain(); g.gain.setValueAtTime(0, t0);
+    for (let k = 0; k < 6; k++){ const a = t0 + .1 + k*.24; g.gain.linearRampToValueAtTime(.09, a + .04); g.gain.linearRampToValueAtTime(.025, a + .2); } g.gain.linearRampToValueAtTime(0, t0 + d); src.connect(bp).connect(g).connect(A.destination); src.start(t0); src.stop(t0 + d);
+    const o = A.createOscillator(), og = A.createGain(); o.frequency.value = 140; og.gain.setValueAtTime(.12, t0); og.gain.exponentialRampToValueAtTime(.001, t0 + .08); o.connect(og).connect(A.destination); o.start(t0); o.stop(t0 + .1); } catch (e){} }
+function thaw(){ $('segm').setAttribute('aria-pressed', false); if (S.pv !== undefined){ S.plan = S.pv; S.pv = undefined; } S.fz = 0; exForce = null; vF = vS = null; document.body.classList.remove('fz'); apT = 0; dirty = true; }
+function segment(force){ if (!S.fz) freeze(true); if (!S.fz) return; $('segm').setAttribute('aria-pressed', true); S.fz = 2; sgOK = false; apT = 0; segT = performance.now(); exForce = force === undefined ? null : force; dirty = true;
+  if (window.__ev && force === undefined) SV.rooms.forEach((r, i) => window.__ev.push(['room', r.fam, segT + i*16, 0, ''])); }
+function setGeo(v){ if (window.__ev) window.__ev.push(['clic', 'geo', performance.now(), 0, v]); S.geo = v; $('geo').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === v)); }
+$('geo').querySelectorAll('button').forEach(b => b.onclick = () => setGeo(b.dataset.g));
+function scaleFor(v, M){ const mm = W >= H ? PAPERS[v][1] : PAPERS[v][0], k = M*W*1000/mm; return [50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 750, 1000].reduce((b, s) => Math.abs(s - k) < Math.abs(b - k) ? s : b, 100); }   // the standard scale at which this plan fits this paper
+function setPaper(v){ S.paper = v; $('paper').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === v)); if (window.__ev) window.__ev.push(['clic', 'paper', performance.now(), 0, v]); if (SV){ PSC = SV.psc = scaleFor(v, SV.M); sgOK = false; dirty = true; } }   // the sheet takes the standard scale of its paper
+$('paper').querySelectorAll('button').forEach(b => b.onclick = () => setPaper(b.dataset.p));
+function setBrush(m){ if (window.__ev) window.__ev.push(['clic', m, performance.now(), 0, m]); S.mode = m; $('brush').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m)); }
+$('brush').querySelectorAll('button').forEach(b => b.onclick = () => setBrush(b.dataset.m));
+$('more').onclick = () => { const o = document.body.classList.toggle('more'); $('more').setAttribute('aria-expanded', o); $('more').textContent = o ? 'Less' : 'More'; };
+$('freeze').onclick = () => { if (window.__ev) window.__ev.push(['clic', 'print', performance.now(), 0, '']); freeze(); }; $('back').onclick = () => thaw(); $('segm').onclick = () => segment(); $('apart').onclick = () => { if (S.fz !== 2) segment(); apT = performance.now(); dirty = true; };
+$('png').onclick = () => { if (!S.fz) freeze(true); else fzT = -1e6; if (!S.fz) return; EXP = true; dirty = true; setTimeout(() => cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'archipelago.png'; a.click(); EXP = false; dirty = true; }), 300); };
+$('pdf').onclick = () => { if (!S.fz) freeze(true); else fzT = -1e6; if (!S.fz) return; vector(); setTimeout(() => window.print(), 120); };   // PDF: the sheet as vectors, on paper, at scale
+window.__api = { svgBlanco(){ const f = S.fz; S.fz = 1; const r = vector(); S.fz = f; dirty = true; return r; }, paper:setPaper, svg(){ return vector(); }, conSuelo(){ return SV ? SV.rooms.filter(r => r.fam !== 'served' || (r.furn.length && r.lp)).length : 0; }, areas(){ return SV ? SV.rooms.map(r => [r.fam, r.prog || '', Math.round(r.m2*10)/10]) : []; }, freeze, thaw, segment, brush:setBrush, geo:setGeo, margen(a, b){ MG = [a, b]; dirty = true; }, pen(k, x, y){ if (k === 0){ end(); demo = {}; begin(x, y); } else if (k === 1){ for (let i = 0; i < 10; i++) move(x, y); } else { end(); demo = null; } dirty = true; }, clear(){ demo = null; st = null; strokes = []; occZ = []; occF = []; replay(); }, view(p){ S.plan = !!p; $('mode').querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', (o.dataset.v === '1') === S.plan)); dirty = true; }, size(v){ S.size = v; $('size').value = v; }, apart(){ if (S.fz !== 2) segment(); apT = performance.now(); dirty = true; }, pet(x, y, k){ document.body.classList.add('pet'); const b = $('bar'); b.style.left = x + 'px'; b.style.top = y + 'px'; b.style.transform = 'scale(' + (k || 1) + ')'; }, layer(k, v){ LYR[k] = v ? 1 : 0; const i = document.querySelector('#layers input[data-k=' + k + ']'); if (i) i.checked = !!v; dirty = true; }, dens(v){ S.dens = v; }, theme(i){ setTheme(i); },
+  at(tf, ts){ if (!SV) { freeze(true); } vF = tf; vS = ts == null ? null : ts; exForce = null; S.fz = tf < 0 ? 0 : ts == null ? 1 : 2; document.body.classList.toggle('fz', S.fz > 0); dirty = true; },
+  info(){ return SV && { oaks:SV.oaks.length, kinds:SV.named.map(I => I.kind), islands:SV.named.map(I => [I.name, I.kind, I.rooms.length, Math.round(I.m2)]), clusters:SV.clusters.length, grupos:SV.clusters.map(c => c.name).concat(SV.overlays.map(o => o.name)), rooms:SV.rooms.length, tot:SV.tot, walks:SV.walks.length + SV.paths.length }; },
+  trace(paths){ demo = null; end(); for (const it of paths){ const p = it.p || it; setBrush(it.m || 'served'); if (it.g) setGeo(it.g); begin(p[0][0]*W, p[0][1]*H); for (let i = 1; i < p.length; i++){ const a = p[i-1], b = p[i], n = Math.max(1, Math.ceil(Math.hypot((b[0]-a[0])*W, (b[1]-a[1])*H) / 4));
+        for (let j = 1; j <= n; j++){ const x = (a[0]+(b[0]-a[0])*j/n)*W, y = (a[1]+(b[1]-a[1])*j/n)*H; move(x, y); move(x, y); } } end(); } settle(); setBrush('served'); $('hint').classList.add('off'); dirty = true; } };
+
+/* ---------- input ---------- */
+let demo=null;
+cv.addEventListener('pointerdown',e=>{ if(e.button || S.fz) return; if(demo){ demo=null; end(); } $('hint').classList.add('off');
+  try{cv.setPointerCapture(e.pointerId)}catch(_){ } begin(e.clientX,e.clientY); });
+cv.addEventListener('pointermove',e=>{ if(!st||demo) return; move(e.clientX,e.clientY); });
+['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,()=>{ if(!demo) end(); }));
+addEventListener('resize',resize);
+addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){ e.preventDefault(); doUndo(); } });
+function doUndo(){ demo=null; st=null; strokes.pop(); replay(); }
+$('undo').onclick=doUndo;
+$('clear').onclick=()=>{ demo=null; st=null; strokes=[]; occZ=[]; occF=[]; replay(); };
+
+/* ---------- controls ---------- */
+function setTheme(i){ S.th=i; const t=THEMES[i], r=document.documentElement.style; r.setProperty('--mid',t.mid);
+  $('themes').querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i)); replay(); }
+THEMES.forEach((t,i)=>{ const b=document.createElement('button'); b.className='sw'; b.style.background=t.mid; b.title=t.n; b.setAttribute('aria-label',t.n+' background');
+  b.onclick=()=>setTheme(i); $('themes').appendChild(b); });
+$('mode').querySelectorAll('button').forEach(b=>b.onclick=()=>{ S.plan=b.dataset.v==='1';
+  $('mode').querySelectorAll('button').forEach(o=>o.setAttribute('aria-pressed',o===b)); dirty=true; });
+$('size').oninput=e=>{ S.size=+e.target.value; };
+$('dens').oninput=e=>S.dens=+e.target.value/100;
+
+/* ---------- start with a sample path ---------- */
+walls(); resize(); setTheme(0); requestAnimationFrame(frame);
+if(!/demo=0/.test(location.search)) (function boot(){
+  if(W<120 || H<120){ requestAnimationFrame(boot); return; }   // wait until the frame has a size
+  let i=0; const n=150, m=Math.min(W,H), pt=j=>{ const u=j/n, t=u*Math.PI*2;
+    return [W*.5+Math.sin(t)*Math.min(W*.3,m*.5)*(1-.25*u), H*.44+Math.sin(t*2)*Math.min(H*.14,m*.2)]; };
+  demo={}; const p0=pt(0); begin(p0[0],p0[1]);
+  (function go(){ if(!demo) return; i++; const p=pt(i); move(p[0],p[1]);
+    if(i<n) requestAnimationFrame(go); else { demo=null; end(); } })();
+})();
+})();
+</script>
+<style>
+#miaws-cinta{position:fixed;right:12px;top:12px;z-index:2147483000;display:flex;align-items:center;
+  gap:10px;background:var(--night);color:var(--canvas);border-radius:999px;padding:7px 7px 7px 14px;
+  font:400 13px/1 ui-sans-serif,-apple-system,"Helvetica Neue",sans-serif;
+  backdrop-filter:blur(8px)}
+#miaws-cinta b{font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:11px}
+#miaws-cinta span{color:var(--hair)}
+#miaws-cinta a{background:var(--canvas);color:var(--night);text-decoration:none;font-weight:700;
+  border-radius:999px;padding:8px 15px;white-space:nowrap}
+#miaws-cinta a:hover{filter:brightness(1.08)}
+#autor{position:fixed;left:14px;top:14px;z-index:5;max-width:calc(100% - 190px);pointer-events:none;font:500 12px/1.35 var(--body);color:var(--ink)}
+#autor span{display:block;color:var(--muted);font-weight:400}
+#hint{top:78px}
+@media (max-width:620px){#miaws-cinta span{display:none}#autor{font-size:11px}}
+</style>
+<div id="autor">Generative architectural brush · MIAWS<span id="basado">Based on Path designer by Jeune Homme · @jeune_homme_</span></div>
+<div id="miaws-cinta"><b>miaws</b><span>Foundations &middot; ETSAM UPM</span><a href="https://miaws.com/apply" target="_blank" rel="noopener">Apply</a></div>
+<style>#miaws-cinta{border-radius:0;box-shadow:none}#miaws-cinta a{border-radius:0;background:var(--canvas);color:var(--night)}</style></body>
+</html>

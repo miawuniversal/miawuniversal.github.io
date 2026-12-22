@@ -1,0 +1,2268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saint-Pierre de Firminy light model</title>
+<meta name="claude:search" content="Interactive 3D reconstruction of Le Corbusier and José Oubrerie's church of Saint-Pierre in Firminy, lit by a stored-light simulation running on Erich Loftis's THREE.js-RayTracing-Renderer. A full-screen viewer on a white background with floating glass controls: orbit or walk the nave, cut sections, hide layers, and move the date and time to watch sunlight enter through the Orion wall, the light cannons and the gutter slots. Daylight study, digital twin, light and dark mode.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=IBM+Plex+Mono:wght@400;500&family=Reenie+Beanie&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"./js/three.module.min.js"}}</script>
+<style>
+/* Layout idea: the screen is a drawing sheet in the manner of Enric Miralles. Ink hairlines on paper, no fills, no shadows; controls are annotations hung on leader lines, sliders are ruled scales. */
+:root{
+  --cur:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15'%3E%3Cpath d='M7.5 1v5M7.5 9v5M1 7.5h5M9 7.5h5' stroke='%23fff' stroke-width='2.4' stroke-linecap='square'/%3E%3Cpath d='M7.5 1v5M7.5 9v5M1 7.5h5M9 7.5h5' stroke='%23000' stroke-width='1'/%3E%3C/svg%3E") 7 7,crosshair; --sheet:#ffffff; --bgv:#ffffff; --text:#ffffff; --mute:#ffffff; --ink:#111213; --line:#11121366; --line2:#111213; --paper:#3a3b3d59; --halo:#000;
+  --ol:none;
+  --yellow:#e0a800; --red:#cf3b27; --blue:#2f62c4; --green:#2f8a55;
+  --body:"Jost","Avenir Next","Century Gothic",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace; --hand:"Reenie Beanie","Bradley Hand",cursive;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --cur:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15'%3E%3Cpath d='M7.5 1v5M7.5 9v5M1 7.5h5M9 7.5h5' stroke='%23000' stroke-width='2.4' stroke-linecap='square'/%3E%3Cpath d='M7.5 1v5M7.5 9v5M1 7.5h5M9 7.5h5' stroke='%23fff' stroke-width='1'/%3E%3C/svg%3E") 7 7,crosshair; --sheet:#121314; --bgv:#121314; --text:#ffffff; --mute:#ffffff; --ink:#eeece6; --line:#eeece655; --line2:#eeece6; --paper:#12131499; --halo:#000;
+  --yellow:#f2c230; --red:#e0523c; --blue:#5a8ae6; --green:#4fb277;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bgv);color:var(--text);-webkit-text-stroke:.75px #000;paint-order:stroke fill;font:400 13.5px/1.5 var(--body);overflow:hidden;-webkit-font-smoothing:antialiased}
+button,select,input,output{font:inherit;color:inherit}
+option{color:#111;background:#fff;-webkit-text-stroke:0}
+:focus-visible{outline:1px dashed var(--ink);outline-offset:3px}
+.glass{background:none;border:0}
+.halo{text-shadow:var(--ol)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+*{cursor:var(--cur)!important} /* one small pointer everywhere: black on the light sheet, white on the dark one */
+#sheet{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:var(--ink)}
+#sheet *{vector-effect:non-scaling-stroke;fill:none;stroke:currentColor;stroke-width:.6}
+#sheet text{fill:#fff;stroke:#000;stroke-width:.5px;paint-order:stroke;font:400 9px var(--mono);letter-spacing:.08em}
+#sheet .h{font:20px var(--hand);letter-spacing:0}
+#title{position:absolute;left:38px;top:30px;pointer-events:none}
+#title h1{font:400 12.5px/1.7 var(--body);letter-spacing:.46em;margin:0;text-transform:uppercase}
+#title h1 b{font-weight:500}
+#title p{margin:8px 0 0;font:400 10px/1.6 var(--mono);letter-spacing:.06em;color:var(--mute);max-width:36ch}
+#title::after{content:"";position:absolute;left:-38px;right:-140px;top:52px;border-top:1px solid var(--line)}
+#read{position:absolute;left:38px;bottom:34px;margin:0;display:grid;grid-template-columns:auto auto;gap:1px 0;font:400 10.5px/1.7 var(--mono);font-variant-numeric:tabular-nums;pointer-events:none}
+#read dt{color:var(--mute);letter-spacing:.14em;text-transform:uppercase;font-size:9px;padding-right:34px;background:linear-gradient(var(--line),var(--line)) no-repeat right 6px center/22px 1px;align-self:center}
+#read dd{margin:0}
+#err{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:min(560px,90%);padding:22px;display:none;white-space:pre-wrap;font:12px var(--mono);background:var(--paper);border:1px solid var(--line2)}
+</style>
+<canvas id="gl" aria-label="3D model of the church of Saint-Pierre, Firminy"></canvas>
+<svg id="sheet" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 1000 1000">
+  <path d="M0 712 L1000 548" stroke-dasharray="14 5 2 5"/>
+  <path d="M176 0 L402 1000"/>
+  <path d="M0 322 L640 0" opacity=".55"/>
+  <path d="M-60 1000 A 820 820 0 0 1 760 180" opacity=".5"/>
+  <path d="M590 1000 A 520 640 0 0 0 1000 300" stroke-dasharray="3 4" opacity=".7"/>
+  <path d="M500 0 V1000 M0 500 H1000" stroke-dasharray="1 7" opacity=".6"/>
+  <path d="M0 930 H1000" opacity=".45"/>
+  <g opacity=".8"><path d="M12 20 H40 M26 6 V34"/><path d="M960 20 H988 M974 6 V34"/><path d="M12 980 H40 M26 966 V994"/><path d="M960 980 H988 M974 966 V994"/></g>
+  <path d="M290 876 l8 -14 l8 14 z M306 876 H360"/><path d="M700 126 l7 -12 l7 12 z M714 126 H760"/>
+</svg>
+<div id="title" class="halo"><h1><b>Saint-Pierre</b><br>de Firminy</h1><p>Le Corbusier / José Oubrerie · 1960–2006<br>light study · sheet 01</p></div>
+<dl id="read" class="halo">
+  <dt>Local time</dt><dd id="r-time">–</dd>
+  <dt>Light</dt><dd id="r-spp">loading…</dd>
+</dl>
+<div id="err" class="glass"></div>
+
+<style>
+#dock{position:absolute;right:34px;top:26px;display:flex;align-items:flex-start;gap:26px;max-width:calc(100% - 40px);overflow-x:auto;padding:0 2px 14px;border-bottom:1px solid var(--line)}
+#dock button{position:relative;background:none;border:0;padding:0 0 12px;font:400 10px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--mute);cursor:pointer;white-space:nowrap;text-shadow:var(--ol)}
+#dock button::before{content:"";position:absolute;left:0;bottom:-14px;height:20px;border-left:1px solid var(--line)}
+#dock button:hover{color:var(--text)}
+#dock button[aria-selected=true]{color:var(--text);font-weight:400}
+#dock button[aria-selected=true]::before{border-left-color:var(--line2);height:26px;bottom:-20px}
+#dock button[aria-selected=true]::after{content:"";position:absolute;left:-3px;bottom:-23px;width:7px;height:7px;background:var(--ink);border-radius:50%}
+#dock .sep{display:none}
+#theme{font-family:var(--hand)!important;font-size:19px!important;letter-spacing:0!important;text-transform:none!important;transform:rotate(-4deg) translateY(-6px)}
+#theme::before{display:none}
+#panel{position:absolute;right:34px;top:86px;width:372px;max-height:calc(100% - 200px);overflow:visible;display:none;background:var(--paper);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);border:1px solid var(--line2)}
+#panel.on{display:block}
+#panel::before{content:"";position:absolute;left:-46px;right:-34px;top:-1px;border-top:1px solid var(--line)}
+#panel::after{content:"";position:absolute;top:-40px;bottom:-60px;left:-1px;border-left:1px solid var(--line)}
+#pin{max-height:calc(100vh - 202px);overflow-y:auto;padding:24px 26px 28px;scrollbar-width:thin}
+.tab{display:none;flex-direction:column;gap:15px}.tab.on{display:flex}
+h2{font:400 9px/1 var(--mono);letter-spacing:.24em;text-transform:uppercase;color:var(--text);margin:12px 0 0;display:flex;align-items:center;gap:10px}
+h2::before{content:"";width:5px;height:5px;border:1px solid var(--line2);transform:rotate(45deg)}
+h2::after{content:"";flex:1;border-top:1px dashed var(--line)}
+.tab>h2:first-child{margin-top:0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row>label{flex:0 0 100px;color:var(--mute);font:400 9.5px var(--mono);letter-spacing:.1em;text-transform:uppercase}
+.row>input[type=range]{flex:1;min-width:90px}
+.row>output{flex:0 0 60px;text-align:right;font:400 11px var(--mono);font-variant-numeric:tabular-nums}
+/* sliders are ruled scales: a hairline with ticks and a thin index line */
+input[type=range]{-webkit-appearance:none;appearance:none;height:22px;cursor:ew-resize;margin:0;background:linear-gradient(var(--line2),var(--line2)) no-repeat 0 50%/100% 1px,repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 10%) no-repeat 0 100%/calc(100% + 1px) 8px}
+input[type=range]::-webkit-slider-runnable-track{height:22px;background:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:2px;height:22px;background:var(--ink);border:0;border-radius:0;box-shadow:-3px -1px 0 -1px var(--ink),3px -1px 0 -1px var(--ink)}
+input[type=range]::-moz-range-track{height:22px;background:none}
+input[type=range]::-moz-range-thumb{width:2px;height:22px;background:var(--ink);border:0;border-radius:0}
+input[type=range]:disabled{opacity:.3}
+.btns{display:flex;flex-wrap:wrap;gap:9px 20px}
+.btns button,.b{position:relative;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:1px 0 3px;cursor:pointer;font:400 13px var(--body);letter-spacing:.02em;transition:border-color .15s}
+.btns button:hover,.b:hover{border-bottom-color:var(--line2)}
+.btns button.on{border-bottom:1px solid var(--line2);font-weight:500;padding-left:13px}
+.btns button.on::before{content:"";position:absolute;left:0;top:50%;width:6px;height:6px;margin-top:-4px;background:var(--ink)}
+select,input[type=date]{-webkit-appearance:none;appearance:none;background:none;border:0;border-bottom:1px solid var(--line2);border-radius:0;padding:2px 2px 3px;font:400 13px var(--body);cursor:pointer}
+select{padding-right:18px;background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(135deg,var(--ink) 50%,transparent 50%);background-position:calc(100% - 7px) 50%,calc(100% - 3px) 50%;background-size:4px 4px;background-repeat:no-repeat}
+select option{background:var(--sheet);color:var(--text)}
+.chk{display:grid;grid-template-columns:1fr;gap:8px}
+.chk label,.one{display:flex;gap:11px;align-items:center;font-size:13px;cursor:pointer}
+/* checkboxes are small drawn squares, struck through with a diagonal cross when on */
+input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;width:11px;height:11px;border:1px solid var(--line2);border-radius:0;margin:0;cursor:pointer;background:none}
+input[type=checkbox]:checked{background:linear-gradient(45deg,transparent 44%,var(--ink) 44% 56%,transparent 56%),linear-gradient(-45deg,transparent 44%,var(--ink) 44% 56%,transparent 56%)}
+.note{color:var(--mute);font-size:12.5px;line-height:1.6;margin:0;max-width:65ch}
+.sec{border-left:1px solid var(--line2);padding:2px 0 2px 14px;display:flex;flex-direction:column;gap:7px}
+table{border-collapse:collapse;width:100%;font-size:12px;line-height:1.45}
+td,th{border-top:1px solid var(--line);padding:7px 5px;vertical-align:top;text-align:left}
+th{color:var(--mute);font:400 8.5px var(--mono);letter-spacing:.16em;text-transform:uppercase}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px}
+#legend{font:400 10px var(--mono);display:none;flex-direction:column;gap:5px}
+#legend .bar{height:5px;background:linear-gradient(90deg,#30123b,#4662d7,#36aaf9,#1ae4b6,#72fe5e,#c8ef34,#faba39,#f66b19,#ca2a04,#7a0403)}
+#legend .tk{display:flex;justify-content:space-between}
+#sunpath{width:100%;height:150px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+a{color:var(--text);text-decoration-color:var(--line);text-underline-offset:3px}
+@media (max-width:760px){
+  #title{left:16px;top:58px}#title p{display:none}#title::after{display:none}
+  #dock{left:12px;right:12px;top:14px;gap:16px}
+  #panel{left:12px;right:12px;width:auto;top:auto;bottom:86px}#pin{max-height:50vh;padding:18px}
+  #read{left:16px;bottom:88px;font-size:9.5px}
+}
+</style>
+<nav id="dock" class="glass" role="tablist" aria-label="Panels">
+  <button role="tab" data-t="view">View</button>
+  <button role="tab" data-t="sun">Sun</button>
+  <button role="tab" data-t="cut">Section</button>
+  <button role="tab" data-t="lay">Layers</button>
+  <button role="tab" data-t="light">Light</button>
+  <button role="tab" data-t="src">Sources</button>
+  <button id="lux" aria-pressed="false" title="Show the light falling on every surface as colours, in lux">Lux</button>
+  <span class="sep"></span>
+  <button id="theme" aria-label="Switch between light and dark interface">Dark</button>
+</nav>
+<aside id="panel"><div id="pin">
+    <section class="tab" id="t-view">
+      <h2>Exterior</h2>
+      <div class="btns" id="v-ext">
+        <button data-v="se">South-east</button><button data-v="sw">South-west</button><button data-v="ne">North-east</button><button data-v="nw">North-west</button>
+        <button data-v="plan">Roof plan</button><button data-v="eS">South elevation</button><button data-v="eE">East elevation</button><button data-v="eN">North elevation</button><button data-v="eW">West elevation</button>
+      </div>
+      <h2>Interior walk</h2>
+      <div class="btns" id="v-int">
+        <button data-v="nave">Nave from the entrance</button><button data-v="altar">From the altar</button><button data-v="up">Up into the cone</button><button data-v="trib">Tribune</button><button data-v="l1">Level 1</button><button data-v="l0">Ground level</button>
+      </div>
+      <h2>Camera</h2>
+      <div class="btns">
+        <button id="c-persp" class="on">Perspective</button><button id="c-ortho">Parallel</button><button id="c-fit">Zoom extents</button>
+      </div>
+      <div class="row"><label for="c-fov">Field of view</label><input type="range" id="c-fov" min="20" max="100" value="50"><output id="c-fov-o">50°</output></div>
+      <p class="note">Navigation follows Rhinoceros. Right-drag rotates a perspective view and pans a parallel one. Shift + right-drag pans. Ctrl + right-drag zooms. The wheel zooms about the cursor. Double-click frames the whole building. Left-drag and one finger act like right-drag; two fingers pan and pinch. In a walk view, drag to look and use W A S D, Q and E, with Shift to go faster.</p>
+    </section>
+
+    <section class="tab" id="t-sun">
+      <h2>Firminy · 45.384° N, 4.286° E</h2>
+      <div class="row"><label for="s-date">Date</label><input type="date" id="s-date" value="2026-04-03"><output id="s-doy"></output></div>
+      <div class="row"><label for="s-day">Day of year</label><input type="range" id="s-day" min="1" max="365" value="93"></div>
+      <div class="row"><label for="s-time">Clock time</label><input type="range" id="s-time" min="0" max="1439" value="630"><output id="s-time-o"></output></div>
+      <div class="btns" id="s-pre">
+        <button data-d="2026-03-20">Equinox</button><button data-d="2026-06-21">June solstice</button><button data-d="2026-12-21">December solstice</button><button data-d="2026-04-03">Good Friday</button><button data-d="2026-04-05">Easter</button>
+      </div>
+      <div class="row"><label for="p-what">Animate</label>
+        <select id="p-what"><option value="time">Time of day</option><option value="day">Day of year</option></select>
+        <select id="p-speed" aria-label="Speed"><option value="10">slow</option><option value="40" selected>medium</option><option value="160">fast</option></select>
+      </div>
+      <canvas id="sunpath" width="616" height="300" aria-label="Sun path diagram"></canvas>
+      <h2>Sky</h2>
+      <div class="btns" id="s-sky"><button data-s="0" class="on">Clear</button><button data-s="0.5">Hazy</button><button data-s="1">Overcast</button><button data-s="2">Colours</button></div>
+      <div class="row"><label for="s-int">Sun intensity</label><input type="range" id="s-int" min="0" max="200" value="100"><output id="s-int-o">100%</output></div>
+      <div class="row"><label for="s-rot">North offset</label><input type="range" id="s-rot" min="-180" max="180" value="0"><output id="s-rot-o">0°</output></div>
+      <label class="one"><input type="checkbox" id="s-man"> Set the sun direction by hand</label>
+      <div class="row"><label for="s-az">Azimuth</label><input type="range" id="s-az" min="0" max="360" value="120" disabled><output id="s-az-o">120°</output></div>
+      <div class="row"><label for="s-alt">Altitude</label><input type="range" id="s-alt" min="0" max="90" value="35" disabled><output id="s-alt-o">35°</output></div>
+      <p class="note">Sun position follows the NOAA solar equations for the site, on Central European clock time. Azimuth runs clockwise from north. The model assumes the Orion wall faces due east; North offset corrects that if you have the surveyed bearing. The sky is never shown: it only lights the building.</p>
+    </section>
+
+    <section class="tab" id="t-cut">
+      <h2>Presets</h2>
+      <div class="btns" id="k-pre">
+        <button data-k="none">No cut</button><button data-k="long">Longitudinal, on axis</button><button data-k="trans">Transverse</button><button data-k="plan">Plan at the nave</button><button data-k="quarter">Remove a quarter</button>
+      </div>
+      <h2>Isolate a level</h2>
+      <div class="btns" id="k-iso">
+        <button data-k="i0">Ground</button><button data-k="i1">Level 1</button><button data-k="i2">Nave</button><button data-k="i3">Tribune and cone</button>
+      </div>
+      <h2>Planes</h2>
+      <div id="planes" style="display:flex;flex-direction:column;gap:10px"></div>
+      <label class="one"><input type="checkbox" id="k-union"> Remove only where planes overlap</label>
+      <label class="one"><input type="checkbox" id="k-light"> Cuts also let light in</label>
+      <p class="note">A cut only opens the view. Sun and sky still meet the whole building, so the light inside a section is the light of the closed church. Cut faces are filled solid.</p>
+    </section>
+
+    <section class="tab" id="t-lay">
+      <h2>Show in view</h2>
+      <div class="chk" id="l-lay"></div>
+      <p class="note">Hidden parts stay in the light simulation and still cast shadows.</p>
+      <h2>Light openings</h2>
+      <div class="chk" id="l-open"></div>
+      <div class="btns" id="l-solo">
+        <button data-o="223">All open</button><button data-o="1">Only Orion</button><button data-o="6">Only roof cannons</button><button data-o="8">Only west cannon</button><button data-o="16">Only gutter slots</button><button data-o="0">All blanked</button>
+      </div>
+      <p class="note">A blanked opening is filled with concrete for every ray, so each source can be read on its own.</p>
+    </section>
+
+    <section class="tab" id="t-light">
+      <h2>Lighting</h2>
+      <div class="btns" id="g-mode"><button data-m="2" class="on">Real time</button><button data-m="1">Ray-traced reference</button></div>
+      <div class="btns" id="g-gi"><button data-g="pre" class="on">Stored sky light</button><button data-g="live">Live solve</button></div>
+      <p class="note">Stored: the light of the sky through every opening, with all its bounces, was solved ahead of time and loads with the page; it is scaled by the sky of the chosen hour. What the sun adds indoors is solved again each time the sun comes to rest: the places it reaches are found, and a radiosity solve (patches of about 0.9 m, shadows included, bounce after bounce) runs on the processor in the background. While the sun is being moved a quick estimate without shadows stands in. Live: sky and sun are solved together on the graphics card for the exact state on screen; it starts by itself when you close or open an opening, pick the coloured sky or let cuts admit light.</p>
+      <label class="one"><input type="checkbox" id="g-suntrace"> Refine the sun bounce with the full solver (heavy on the graphics card)</label>
+      <p id="g-warn" role="status" style="display:none;white-space:pre-wrap;user-select:text;font:400 9.5px/1.5 var(--mono);border-left:1px solid var(--ink);padding-left:8px;margin:8px 0"></p>
+      <p class="note">The building is a triangle mesh drawn by the graphics card in one call. Direct sun comes from a shadow map that passes through the real openings. Sky light and the light bounced off the concrete are solved once, in the background, into a 3D lattice of probes, and read from there; moving the camera never recomputes them. They are solved again only when the sun, the sky or an opening changes.</p>
+      <div class="row"><label for="g-q">Reference scale</label><select id="g-q"><option value="0.5">50%</option><option value="0.75" selected>75%</option><option value="1">100%</option></select></div>
+      <label class="one"><input type="checkbox" id="g-auto" checked> Automatic exposure</label>
+      <div class="row"><label for="g-ao">Contact shading</label><input type="range" id="g-ao" min="0" max="1" step="0.05" value="0.75"><output id="g-ao-o">75%</output></div>
+      <div class="row"><label for="g-wear">Edge wear</label><input type="range" id="g-wear" min="0" max="1" step="0.05" value="0.7"><output id="g-wear-o">70%</output></div>
+      <div class="row"><label for="g-ev">Exposure</label><input type="range" id="g-ev" min="-7" max="11" step="0.1" value="0"><output id="g-ev-o">0 EV</output></div>
+      <h2>Analysis</h2>
+      <div class="row"><label for="g-view">Display</label><select id="g-view">
+        <option value="0">Materials as built</option><option value="6">Line drawing</option><option value="1">White model</option><option value="5">Illuminance, lux</option><option value="2">Material map</option><option value="3">Documented vs inferred</option><option value="4">Surface normals</option></select></div>
+      <div id="legend"></div>
+      <h2>Ray-traced reference</h2>
+      <label class="one"><input type="checkbox" id="g-beam"> Show sunbeams in the air</label>
+      <div class="row"><label for="g-b">Light bounces</label><input type="range" id="g-b" min="1" max="6" value="4"><output id="g-b-o">4</output></div>
+      <label class="one"><input type="checkbox" id="g-den" checked> Smooth the image while it refines</label>
+      <label class="one"><input type="checkbox" id="g-day"> Whole-day sweep of the sun</label>
+      <p class="note">The engine is Erich Loftis's <a href="https://github.com/erichlof/THREE.js-RayTracing-Renderer">THREE.js-RayTracing-Renderer</a>: its camera rays, progressive accumulation and screen passes on three.js. It now serves the slow reference view and the background light solve; the real-time view is ordinary three.js rasterisation.</p>
+      <h2>Materials</h2>
+      <table id="mats"></table>
+    </section>
+
+    <section class="tab" id="t-src">
+      <h2>Basis</h2>
+      <p class="note">The form follows honfunk's TurboSquid model as far as its seventeen preview images and its 360° turntable show it, read by eye, together with published figures. The model file itself is a paid download and was not used. There is no measured survey behind it: treat it as a study model.</p>
+      <table id="prov"></table>
+      <h2>Not modelled</h2>
+      <p class="note">The stair to the tribune, the benches under it, the chain rail of the sanctuary, the roof walkway, the lower-level rooms and partitions, the curved ramp and the site. The nave floor is flat. There is no ground and no visible sky. The Orion rods are treated as ideal light pipes.</p>
+      <h2>Sources</h2>
+      <p class="note" id="links"></p>
+    </section>
+</div></aside>
+
+<style>
+#bar{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;max-width:calc(100% - 28px)}
+#bar button{width:26px;height:26px;display:grid;place-items:center;border:0;background:none;cursor:pointer;color:var(--ink);opacity:.6}
+#bar button svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1;stroke-linejoin:miter}
+#bar button:hover,#bar button.on{opacity:1}
+#bar button.on svg{fill:currentColor}
+#b-time{width:min(38vw,430px);margin:0 16px 0 12px;height:26px;background:linear-gradient(var(--line2),var(--line2)) no-repeat 0 50%/100% 1px,repeating-linear-gradient(90deg,var(--line2) 0 1px,transparent 1px calc(100%/24)) no-repeat 0 100%/calc(100% + 1px) 9px,repeating-linear-gradient(90deg,var(--line2) 0 1px,transparent 1px 25%) no-repeat 0 0/calc(100% + 1px) 26px}
+#b-time::-webkit-slider-thumb{height:34px;margin-top:-4px}
+#b-lab{font:400 11px var(--mono);font-variant-numeric:tabular-nums;min-width:112px;letter-spacing:.04em}
+#b-hours{position:absolute;left:104px;bottom:-15px;width:min(38vw,430px);display:flex;justify-content:space-between;font:400 8px var(--mono);color:var(--mute);letter-spacing:.06em;pointer-events:none}
+#expo,#sunq div{display:flex;align-items:center;gap:12px;font:400 9px var(--mono);letter-spacing:.14em;text-transform:uppercase}
+#expo{position:absolute;left:38px;bottom:164px}
+#sunq{position:absolute;left:38px;bottom:112px;display:grid;gap:5px}
+#read{bottom:64px!important}
+#expo .k,#sunq .k{width:104px}
+#expo button,#sunq button{border:0;background:none;padding:3px 0;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;border-bottom:1px solid transparent;opacity:.7}
+#expo button:hover,#sunq button:hover{opacity:1}
+#expo button.on,#sunq button.on{opacity:1;border-bottom-color:var(--ink)}
+#expo input,#sunq input{width:128px}
+#expo output,#sunq output{font-size:10.5px;letter-spacing:.04em;text-transform:none;font-variant-numeric:tabular-nums;min-width:58px}
+#sunq input{width:215px}
+@media (max-width:760px){#read{bottom:88px!important}#expo{left:16px;bottom:186px;gap:9px}#sunq{left:16px;bottom:134px}#expo .k{display:none}#sunq .k{width:64px;letter-spacing:.06em}#expo input{width:96px}#sunq input{width:120px}}
+#sheet,#title::after,#dock button::before,#panel::before,#panel::after{display:none!important}
+#dock{border-bottom:0!important}#read dt{background:none!important}
+#luxbar{position:absolute;right:38px;top:38%;transform:translateY(-50%);display:none;flex-direction:column;align-items:flex-end;gap:9px;font:400 9px var(--mono);letter-spacing:.12em;text-transform:uppercase;text-align:right}
+#luxbar.on{display:flex}
+#luxbar .s{position:relative;height:230px;width:74px}
+#luxbar .g{position:absolute;right:0;top:0;bottom:0;width:9px;border:1px solid var(--ink);background:linear-gradient(0deg,#30123b,#4662d7,#36aaf9,#1ae4b6,#72fe5e,#c8ef34,#faba39,#f66b19,#ca2a04,#7a0403)}
+#luxbar .tk span{position:absolute;right:15px;transform:translateY(50%);font-size:10px;letter-spacing:.03em;text-transform:none;font-variant-numeric:tabular-nums;white-space:nowrap}
+#luxbar .tk span::after{content:"";position:absolute;right:-6px;top:50%;width:4px;border-top:1px solid var(--ink)}
+#luxbar button{border:0;background:none;padding:2px 0;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;border-bottom:1px solid var(--ink)}
+@media (max-width:760px){#luxbar{right:12px}#luxbar .s{height:170px}}
+#dials{position:absolute;right:34px;bottom:112px;width:150px;height:76px;overflow:visible;touch-action:none;color:var(--ink)}
+#dials *{fill:none;stroke:currentColor;stroke-width:.8;vector-effect:non-scaling-stroke}
+#dials .hit{stroke:none;fill:transparent;pointer-events:all;cursor:pointer}
+#dials .sun{fill:#fff;stroke:#000;stroke-width:1;cursor:grab;pointer-events:none}
+#dials text{fill:#fff;stroke:#000;stroke-width:.5px;paint-order:stroke;font:400 8px var(--mono);letter-spacing:.08em}
+body.walk #dials{bottom:196px}
+@media (max-width:760px){#dials{display:none}}
+#compass{position:absolute;right:38px;bottom:30px;width:74px;height:74px;pointer-events:none;color:var(--ink);overflow:visible}
+#compass *{fill:none;stroke:currentColor;stroke-width:.7;vector-effect:non-scaling-stroke}
+#compass text{fill:#fff;stroke:#000;stroke-width:.5px;paint-order:stroke;font:22px var(--hand)}
+#pad{position:absolute;right:38px;bottom:120px;display:none;grid-template-columns:repeat(3,30px);gap:2px}
+#pad button{height:30px;border:1px solid var(--line)!important;background:var(--paper)!important;cursor:pointer;color:var(--text);font-size:10px}
+body.walk #pad{display:grid}
+@media (max-width:760px){#b-lab{min-width:0;font-size:10px}#b-time{width:44vw}#b-hours{display:none}#compass{display:none}#pad{right:12px;bottom:86px}#bar{bottom:18px}}
+</style>
+<div id="expo" aria-label="Exposure">
+  <span class="k halo">Exposure</span>
+  <button id="x-auto" class="on" aria-pressed="true" title="Meter the view and set the exposure automatically">Auto</button>
+  <button id="x-man" aria-pressed="false" title="Hold the exposure at the value on the scale">Manual</button>
+  <input type="range" id="x-ev" min="-7" max="11" step="0.1" value="0" aria-label="Exposure value in EV" title="Drag to set the exposure by hand; double-click for 0 EV">
+  <output id="x-ev-o" class="halo">0.0 EV</output>
+</div>
+<div id="sunq" aria-label="Sun position">
+  <div><span class="k">Sun azimuth</span><input type="range" id="x-az" min="0" max="360" step="0.5" value="118" aria-label="Sun azimuth in degrees from north" title="Drag to place the sun by hand"><output id="r-az">–</output><button id="x-date" class="on" aria-pressed="true" title="Let the date and hour place the sun">By date</button></div>
+  <div><span class="k">Sun altitude</span><input type="range" id="x-alt" min="-5" max="90" step="0.5" value="32" aria-label="Sun altitude in degrees above the horizon" title="Drag to place the sun by hand"><output id="r-alt">–</output></div>
+</div>
+<div id="bar" class="glass" aria-label="Time of day">
+  <button id="p-rev" title="Reverse" aria-label="Run the sun backwards"><svg viewBox="0 0 12 12"><path d="M6 1v10L0 6zM12 1v10L6 6z"/></svg></button>
+  <button id="p-pause" class="on" title="Pause" aria-label="Pause"><svg viewBox="0 0 12 12"><path d="M2 1h3v10H2zM7 1h3v10H7z"/></svg></button>
+  <button id="p-fwd" title="Advance" aria-label="Run the sun forwards"><svg viewBox="0 0 12 12"><path d="M0 1l6 5-6 5zM6 1l6 5-6 5z"/></svg></button>
+  <input type="range" id="b-time" min="0" max="1439" value="630" aria-label="Time of day">
+  <span id="b-lab" class="halo">–</span>
+  <div id="b-hours"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+</div>
+<div id="pad" aria-label="Walk controls">
+  <button class="glass" data-k="q" title="Down">↧</button><button class="glass" data-k="w" title="Forward">▲</button><button class="glass" data-k="e" title="Up">↥</button>
+  <button class="glass" data-k="a" title="Left">◀</button><button class="glass" data-k="s" title="Back">▼</button><button class="glass" data-k="d" title="Right">▶</button>
+</div>
+<div id="luxbar" aria-label="Illuminance scale">
+  <div class="t">Illuminance<br>lux</div>
+  <div class="s"><div class="g"></div><div class="tk" id="lux-tk"></div></div>
+  <button id="lux-r" title="Switch the range of the scale">Range</button>
+</div>
+<svg id="dials" viewBox="0 0 150 76" role="group" aria-label="Sun position: drag the small circles">
+  <g id="d-az" transform="translate(36,42)"><circle r="33" class="hit"/><circle r="26"/><path d="M0 -26 V-31 M26 0 H29 M0 26 V29 M-26 0 H-29"/><text y="-33" text-anchor="middle">N</text><line id="d-az-l" x2="0" y2="-26"/><circle id="d-az-s" r="4.5" class="sun"/></g>
+  <g id="d-alt" transform="translate(112,42)"><circle r="33" class="hit"/><circle r="26"/><path d="M-31 0 H31"/><text y="-33" text-anchor="middle">90°</text><line id="d-alt-l" x2="26" y2="0"/><circle id="d-alt-s" r="4.5" class="sun"/></g>
+</svg>
+<svg id="compass" viewBox="-37 -37 74 74" aria-hidden="true"><circle r="15" stroke-dasharray="2 3"/><g id="needle"><path d="M0 30 V-34 M0 -34 l-4 10 M0 -34 l4 10 M-9 0 H9"/><text x="6" y="-22">N</text></g></svg>
+
+<script type="module">
+import * as THREE from 'three';
+window.THREE=THREE;
+const $=s=>document.querySelector(s), cv=$('#gl');
+function fail(msg){const e=$('#err');e.style.display='block';e.textContent=msg;window.__err=msg;}
+
+/* ---------- geometry constants (metres; x east, y up, z south) ---------- */
+const A=12.75, Y0=7, HT=33, HS=26, RT=5.5, KX=0, G=A-1, YB=Y0-0.45, D2R=Math.PI/180;
+const TCX=-7, TCZ=0.975, THX=5.75, THZ=6.475;            // section centre and half-sizes at +33 m
+const NRV=[0,0.83077,0.55662], roofY=z=>HT-0.67*(z+5.5);  // roof plane: 67% fall to the south, high edge on the north rim
+const nrmz=v=>{const l=Math.hypot(...v);return v.map(x=>x/l);}, cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+function shellD(x,y,z){ // same surface as the shader's shellOuter: distance, wall thickness and gradient
+  let t=(y-Y0)/HS;t=Math.max(-0.1,Math.min(1,t));const tr=Math.max(t,0),R=RT*(1-(1-tr)*(1-tr)),hx=A+(THX-A)*t,hz=A+(THZ-A)*t,qx=x-TCX*t,qz=z-TCZ*t;
+  const wx=Math.abs(qx)-(hx-R),wz=Math.abs(qz)-(hz-R),mx=Math.max(wx,0),mz=Math.max(wz,0),lo=Math.hypot(mx,mz);
+  let gx,gz,d2;if(lo>0){gx=mx/lo*Math.sign(qx);gz=mz/lo*Math.sign(qz);d2=lo;}else if(wx>wz){gx=Math.sign(qx);gz=0;d2=wx;}else{gx=0;gz=Math.sign(qz);d2=wz;}
+  d2-=R;const dR=2*RT*(1-tr),fy=(-gx*TCX-gz*TCZ-(THX-A-dR)*Math.abs(gx)-(THZ-A-dR)*Math.abs(gz)-dR)/HS,th=.237+(gx>0?.008:.022)*gx;
+  return {d:d2/Math.hypot(1,fy),th,gx,gz,fy,raw:d2};
+}
+const shellF=(x,y,z)=>shellD(x,y,z).raw;
+function grad(x,y,z){const e=1e-3;return nrmz([shellF(x+e,y,z)-shellF(x-e,y,z),shellF(x,y+e,z)-shellF(x,y-e,z),shellF(x,y,z+e)-shellF(x,y,z-e)]);}
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+// angle about the vertical axis: 0 = south, turning through east, north and west; the gutter climbs with it
+const spiral=psi=>Math.max(0,Math.min(1,(psi-1.2)/(5.6-1.2))),ysAt=psi=>Y0+1.5+4.2*spiral(psi),TA=0.95;
+function solve(f,lo,hi){let fl=f(lo);for(let i=0;i<34;i++){const m=(lo+hi)/2,fm=f(m);if((fm<0)==(fl<0)){lo=m;fl=fm;}else hi=m;}return (lo+hi)/2;}
+const atD=(psi,y,d)=>{const s=Math.sin(psi),c=Math.cos(psi),r=solve(r=>shellD(r*s,y,r*c).d-d,0.01,45);return [r*s,y,r*c];};
+const atS=(psi,y,sI)=>{const s=Math.sin(psi),c=Math.cos(psi),r=solve(r=>{const q=shellD(r*s,y,r*c);return -(q.d+q.th)-sI;},0.01,45);return [r*s,y,r*c];};
+/* Orion: real star positions (RA h, Dec deg, magnitude) laid on the east wall inside the hood */
+const ORI=[[5.919,7.41,.5],[5.242,-8.2,.1],[5.419,6.35,1.6],[5.533,-.3,2.2],[5.604,-1.2,1.7],[5.679,-1.94,1.8],[5.796,-9.67,2.1],[5.585,9.93,3.4],[5.59,-5.91,2.8],[5.588,-5.39,4],[5.408,-2.4,3.4],[5.293,-6.84,3.6],[4.831,6.96,3.2],[4.853,5.61,3.7],[4.904,2.44,3.7],[4.843,8.9,4.4],[4.915,10.15,4.7],[4.975,1.71,4.5],[6.04,9.65,4.1],[6.199,14.21,4.5],[6.126,14.77,4.4],[5.907,20.28,4.4],[6.065,20.14,4.6],[5.645,-2.6,3.8],[5.58,9.49,4.4]];
+const NS=ORI.length, starP=new Float32Array(NS*3), starA=new Float32Array(NS*3), starR=new Float32Array(NS);
+ORI.forEach(([ra,dec,mag],i)=>{
+  const z=(ra-5.55)*15*0.22+0.3, y=14.4+(dec-5)*0.22;
+  const x=solve(x=>shellD(x,y,z).d,-5,16),n=grad(x,y,z);
+  starP.set([x-n[0]*.122,y-n[1]*.122,z-n[2]*.122],i*3); starA.set(n,i*3); starR[i]=0.03+0.012*(5-mag);
+});
+/* light cannons: yellow cylinder high on the north-east of the roof, red box to the west, green box low on the north end of the west face */
+const C1=[-4,roofY(-2.5),-2.5], A1=nrmz([0.25,0.9,0.35]), U1=nrmz(cross(A1,[0,0,1])), V1=cross(A1,U1);
+const C2=[-9.3,roofY(1.5),1.5], A2=nrmz([-0.25,0.93,0.25]), U2=nrmz(cross(A2,[0,0,1])), V2=cross(A2,U2);
+const C3=[-A,12.6,-7.5], A3=nrmz([8.4-C3[0],8.3-C3[1],-4-C3[2]]), U3=nrmz(cross(A3,[0,1,0])), V3=cross(U3,A3);
+/* gutter slots as four sampling quads, one per face */
+const slotC=new Float32Array(12),slotU=new Float32Array(12),slotV=new Float32Array(12),slotH=new Float32Array(8);
+for(let f=0;f<4;f++){const pc=f==0?0.32:f*Math.PI/2,hw=f==0?0.26:0.5,pts=[];
+  for(let i=0;i<=40;i++){const ps=pc+(i/20-1)*hw;pts.push(atD(ps,ysAt(ps),-0.12));}
+  const a=pts[0],b=pts[40],c=a.map((v,i)=>(v+b[i])/2);let u=sub(b,a);const hu=Math.hypot(...u)/2;u=u.map(v=>v/(2*hu));
+  const n=grad(...atD(pc,c[1],0)),v=nrmz(cross(n,u));
+  let hv=0;for(const p of pts)hv=Math.max(hv,Math.abs(dot3(sub(p,c),v)));
+  slotC.set(c,f*3);slotU.set(u,f*3);slotV.set(v,f*3);slotH.set([hu,hv+0.09],f*2);}
+let roofArea=0;{const s=0.1;for(let x=-A;x<8;x+=s)for(let z=-A;z<A;z+=s){const y=roofY(z);if(y>Y0&&shellF(x,y,z)<0)roofArea+=s*s;}roofArea/=NRV[1];}
+/* base walls: solid stretches along each side, glass between them */
+const WALLS={S:[[-G,-8],[-2.5,2.5],[8,G]],E:[[-G,-9],[-3,-1],[6,G]],N:[[-G,-10],[-6,G]],W:[[-G,-4.5],[7,G]]};
+const WALLSDF=Object.entries(WALLS).map(([k,l])=>l.map(([a,b])=>{const c=((a+b)/2).toFixed(3),h=((b-a)/2).toFixed(3),g=(k=='S'||k=='E'?G:-G).toFixed(3);
+  return k=='S'||k=='N'?`wl=min(wl,sdBox(p-vec3(${c},YB*.5,${g}),vec3(${h},YB*.5,.12)));`:`wl=min(wl,sdBox(p-vec3(${g},YB*.5,${c}),vec3(.12,YB*.5,${h})));`;}).join('')).join('');
+
+const GL_CONST=`const float A=${A.toFixed(3)},Y0=${Y0.toFixed(3)},HT=${HT.toFixed(1)},HS=${HS.toFixed(1)},RT=${RT.toFixed(3)},KX=${KX.toFixed(3)},G=${G.toFixed(3)},YB=${YB.toFixed(3)};
+const vec3 NR=vec3(0.,.83077,.55662),P0=vec3(0.,HT,-5.5);
+const vec2 TC=vec2(-7.,.975),TH=vec2(5.75,6.475);
+const float TA=.95,SP0=1.2,SP1=5.6,TP0=2.75,TPM=4.45,TP1=6.05;
+`;
+const GL_SHELL=`float shellOuter(vec3 p){
+  // section: a rounded rectangle that starts as the 25.5 m square and shrinks towards the south-west as it rises (west face vertical)
+  float tc=clamp((p.y-Y0)/HS,-.1,1.),tr=max(tc,0.);
+  float R=RT*(1.-(1.-tr)*(1.-tr));
+  vec2 c=TC*tc,h=mix(vec2(A),TH,tc);
+  vec2 q=p.xz-c,w=abs(q)-(h-R),mw=max(w,0.);float lo=length(mw);vec2 g;float d2;
+  if(lo>0.){g=mw/lo*sign(q);d2=lo;}else{g=w.x>w.y?vec2(sign(q.x),0.):vec2(0.,sign(q.y));d2=max(w.x,w.y);}
+  d2-=R;
+  float dR=2.*RT*(1.-tr);vec2 dh=TH-A;
+  float fy=(-dot(g,TC)-(dh.x-dR)*abs(g.x)-(dh.y-dR)*abs(g.y)-dR)/HS;
+  gTh=.237+(g.x>0.?.008:.022)*g.x;
+  return d2/sqrt(1.+fy*fy);
+}
+float spiralS(float phi){return clamp((phi-SP0)/(SP1-SP0),0.,1.);}
+`;
+/* ---------- scene shader for erichlof's renderer ---------- */
+const FS_COMMON=`
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+precision highp sampler3D;
+
+#include <raytracing_uniforms_and_defines>
+
+#define NSTAR ${NS}
+uniform sampler3D uCache;uniform vec3 uGMin,uGDim;uniform float uVox,uLayer,uAlpha,uBakeN,uTapR,uSdfMode,uVplMode;uniform int uVplCount;uniform vec3 uVplP[40],uVplN[40],uVplF[40];
+uniform vec3 uSun,uSunE;uniform float uSkyT,uSkyI,uOrthoH;
+uniform int uMode,uView,uBounces,uLay,uOpen,uClipN,uClipU,uClipLight,uDay,uPaper;
+uniform vec4 uClip[5];
+uniform float uBeams,uLamp,uExp;uniform vec3 uBg;uniform bool uReset;
+uniform vec4 uSunDay[24];
+uniform vec3 uStarP[${NS}],uStarA[${NS}];uniform float uStarR[${NS}];
+uniform vec3 uC1,uC2,uC3,uA1,uU1,uV1,uA2,uU2,uV2,uA3,uU3,uV3;
+uniform vec3 uSc[4],uSu[4],uSv[4];uniform vec2 uSh[4];
+
+vec3 rayOrigin, rayDirection;
+vec3 intersectionNormal;
+vec2 intersectionUV;
+int intersectionTextureID;
+int intersectionShapeIsClosed;
+
+#include <raytracing_core_functions>
+
+${GL_CONST}
+const int ALL=3071;
+int gM,gLay;bool gClip;float gTh;vec3 gSun,gSunE;
+bool LY(int b){return ((gLay>>b)&1)==1;}
+bool OP(int b){return ((uOpen>>b)&1)==1;}
+float sdBox(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
+${GL_SHELL}
+#define U(dd,id) {float _d=dd;if(_d<d){d=_d;gM=id;}}
+float map(vec3 p){
+  float d=1e9;gM=0;
+  vec2 ap=abs(p.xz);float mx=max(ap.x,ap.y);
+  // west porch on its pier, and the footbridge running south along the west face
+  if(LY(9)){
+    if(p.x<-A+1.5){
+      float po=max(sdBox(p-vec3(-A-2.5,Y0+1.65,2.5),vec3(2.5,1.95,3.5)),-sdBox(p-vec3(-A-2.2,Y0+1.6,2.5),vec3(2.6,1.6,3.2)));
+      po=max(po,-sdBox(p-vec3(-A-2.5,Y0+1.3,6.),vec3(1.1,1.3,.6)));
+      float pil=sdBox(p-vec3(-A-2.5,(Y0-.3)*.5,2.5),vec3(.22,(Y0-.3)*.5,2.2));
+      float bz=abs(p.z-14.)-8.,yd=Y0-(p.z-6.)*.045;
+      float deck=max(max(abs(p.y-(yd-.15))-.15,bz),abs(p.x+A+2.5)-1.2);
+      float par=max(max(abs(p.y-(yd+.45))-.5,bz),abs(abs(p.x+A+2.5)-1.14)-.06);
+      U(min(min(po,pil),min(deck,par)),12)
+    }else d=min(d,p.x+A);
+  }
+  if(mx>A+3.&&p.x>-A-.5){return min(d,mx-A-2.3);}
+  // altar pillar runs from the ground to the table
+  if(LY(5))U(sdBox(p-vec3(8.4,(Y0+1.2)*.5,-4.),vec3(.3,(Y0+1.2)*.5,.3)),5)
+  if(p.y<Y0+.6){
+    if(LY(4)){
+      float sn=max(sdBox(p-vec3(0.,Y0-.225,0.),vec3(A+.25,.225,A+.25)),-sdBox(p-vec3(-3.25,Y0-.225,8.5),vec3(4.25,.6,.9)));
+      float s1=max(sdBox(p-vec3(0.,3.3,0.),vec3(G,.1,G)),-sdBox(p-vec3(3.,3.3,-8.5),vec3(4.5,.6,.9)));
+      U(min(sn,s1),4)
+      U(sdBox(p-vec3(0.,-.15,0.),vec3(A+.6,.15,A+.6)),16)
+    }
+    if(LY(5)){
+      float zf=p.z-6.375*clamp(floor(p.z/6.375+.5),-1.,1.),xf=p.x-6.375*clamp(floor(p.x/6.375+.5),-1.,1.);
+      float yb=abs(p.y-YB*.5)-YB*.5;
+      float pil=min(max(max(abs(ap.x-(A-.6))-.5,abs(zf)-.25),yb),max(max(abs(ap.y-(A-.6))-.5,abs(xf)-.25),yb));
+      U(pil,5)
+    }
+    if(LY(8)){
+      float wl=1e9;
+      ${WALLSDF}
+      wl=min(wl,max(length(p.xz-vec2(10.2,-12.5))-1.5,max(p.y-Y0-.5,-p.y)));
+      wl=min(wl,sdBox(p-vec3(-4.3,Y0*.5,A-.35),vec3(.22,Y0*.5,.2)));
+      U(wl,14)
+    }
+    if(LY(9)){
+      vec2 n=normalize(vec2(-3.4,14.));float dd=dot(vec2(p.x+7.,p.y),n);
+      float ra=max(abs(dd+.1)-.1,max(abs(p.x)-7.,abs(p.z+8.5)-.8));
+      n=normalize(vec2(3.6,14.));dd=dot(vec2(p.x-7.,p.y-3.4),n);
+      float rb=max(abs(dd+.1)-.1,max(abs(p.x)-7.,abs(p.z-8.5)-.8));
+      U(min(ra,rb),15)
+    }
+  }else d=min(d,p.y-Y0-.05);
+  if(p.y>Y0-.8){
+    float dO=shellOuter(p),th=gTh,pd=dot(p-P0,NR);
+    float phi=atan(p.x,p.z);if(phi<0.)phi+=6.2831853; // 0 = south, turning through east, north and west
+    float s=spiralS(phi),rho=length(p.xz),brk=.3-min(phi,6.2831853-phi)*rho;
+    float tanf=min(ap.x,ap.y)/max(mx,1e-3);bool xd=ap.x>ap.y;float u=xd?p.z:p.x;
+    float ys=Y0+1.5+4.2*s,fm=max(max((tanf-.62)*mx,brk),abs(mod(u+.75,1.5)-.75)-.28); // slots are separate openings, 56 cm wide every 1.5 m
+    float wall=max(dO,-(dO+th));
+    float w=max(wall,max(Y0-p.y,pd-.55));
+    if(OP(4))w=max(w,-max(abs(p.y-ys)-.08,fm));
+    if(OP(6))w=max(w,-sdBox(p-vec3(-A,Y0+1.4,3.5),vec3(1.,1.4,2.2)));
+    // west cannon: a box through the vertical west wall, aimed at the altar
+    vec3 q3=p-uC3;float l3=dot(q3,q3);
+    if(l3<20.){
+      float h=dot(q3,uA3),b2=max(abs(dot(q3,uU3))-.7,abs(dot(q3,uV3))-.7);
+      if(OP(3))w=max(w,-max(b2,abs(h)-2.6));
+      if(LY(2))U(max(abs(b2-.07)-.07,max(h-.3,-h-2.3)),9)
+    }else d=min(d,sqrt(l3)-3.6);
+    // Orion
+    if(wall<.6&&p.x>0.&&abs(p.z-.3)<4.5&&p.y>10.&&p.y<19.5){
+      for(int i=0;i<${NS};i++){
+        vec3 q=p-uStarP[i];float h=dot(q,uStarA[i]);float r=length(q-h*uStarA[i])-uStarR[i];
+        if(r<.5&&OP(0)){w=max(w,-max(r,abs(h)-.6));if(LY(0))U(max(r,wall),10)}
+      }
+    }
+    if(LY(0))U(w,1)
+    // roof and its two cannons
+    if(pd>-3.2&&dO<4.){
+      float slab=max(dO,abs(pd+.18)-.18),tiles=max(dO+th,abs(pd-.45)-.05);
+      vec3 q=p-uC1;float h=dot(q,uA1),rad=length(q-h*uA1);
+      if(OP(1)){slab=max(slab,-max(rad-.8,abs(h)-3.));}
+      tiles=max(tiles,-(rad-.95));
+      float t1=max(abs(rad-.86)-.06,max(h-2.4,-(pd+.36)));
+      q=p-uC2;h=dot(q,uA2);float b2=max(abs(dot(q,uU2))-.75,abs(dot(q,uV2))-.85);
+      if(OP(2)){slab=max(slab,-max(b2,abs(h)-3.));}
+      tiles=max(tiles,-(b2-.15));
+      float t2=max(abs(b2-.06)-.06,max(h-2.4,-(pd+.36)));
+      if(LY(1)){U(slab,2)U(tiles,3)}
+      if(LY(2))U(min(t1,t2),9)
+    }else d=min(d,max(-pd-1.4,dO-3.));
+    if(LY(3)){
+      float g1=max(abs(dO-.38)-.05,abs(p.y-(ys-.1))-.4),g2=max(abs(dO-.21)-.22,abs(p.y-(ys-.43))-.07);
+      U(max(min(g1,g2),brk),8)
+    }
+    if(LY(6)||LY(5)){
+      // seating: a low fan of six steps against the north wall, and the tribune of five steps along the west and south walls
+      float sI=-(dO+th),st=1e9,bn=1e9,pr=1e9;
+      for(int sg=0;sg<2;sg++){
+        bool lo=sg==0;float nS=lo?6.:5.,tb=lo?.18:.3,hT=lo?Y0+1.2:Y0+4.1;
+        float cap=lo?max((TP0-phi)*rho,(phi-TPM)*rho):max((TPM-phi)*rho,(phi-TP1)*rho);
+        float kc=clamp(floor(sI/TA),0.,nS-1.),s2=1e9,b2=1e9;
+        for(int j=-1;j<=1;j++){
+          float k=kc+float(j);if(k<0.||k>nS-1.)continue;
+          float Yk=hT-tb*k;vec2 dd=vec2(abs(sI-(k+.5)*TA)-TA*.5,p.y-Yk);
+          s2=min(s2,length(max(dd,0.))+min(max(dd.x,dd.y),0.));
+          vec2 bd=vec2(abs(sI-(k*TA+.46))-.19,abs(p.y-(Yk+.45))-.03);
+          float plank=length(max(bd,0.))+min(max(bd.x,bd.y),0.);
+          float leg=max(max(abs(sI-(k*TA+.46))-.13,abs(p.y-(Yk+.21))-.21),abs(mod(phi+.09,.18)-.09)*rho-.035);
+          b2=min(b2,min(plank,leg));
+        }
+        float low=lo?(Y0-p.y):(hT-tb*sI/TA-.45-p.y);
+        st=min(st,max(max(s2,cap),max(low,Y0-p.y)));
+        bn=min(bn,max(max(b2,cap),Y0+.05-p.y));
+        if(!lo)pr=max(max(abs(sI-(nS*TA-.05))-.05,abs(p.y-(hT-tb*(nS-1.)+.45))-.45),cap);
+      }
+      if(LY(6)){U(st,6)U(bn,18)U(pr,6)}
+      if(LY(5)){
+        float soff=Y0+4.1-.3*4.6-.45;
+        float c1=max(length(p.xz-vec2(-8.3,-.4))-.22,max(p.y-soff,Y0-p.y));
+        float c2=max(length(p.xz-vec2(-3.5,10.))-.22,max(p.y-(Y0+3.2),Y0-p.y));
+        U(min(c1,c2),5)
+      }
+    }
+    if(LY(7)){
+      // sanctuary: a low platform along the east wall, the altar towards the north, an ambo towards the south
+      U(sdBox(p-vec3(9.,Y0+.1,-.5),vec3(3.2,.1,7.)),7)
+      U(sdBox(p-vec3(8.4,Y0+1.3,-4.),vec3(.55,.1,1.3)),7)
+      U(sdBox(p-vec3(8.6,Y0+.7,4.5),vec3(.35,.6,.5)),7)
+    }
+    if(LY(11)){
+      // belfry with cross at the low south edge of the roof, and the long downpipe below it
+      float bf=max(sdBox(p-vec3(-4.3,24.2,9.3),vec3(.85,2.8,.85)),-sdBox(p-vec3(-4.3,25.6,9.3),vec3(.55,.8,1.3)));
+      float cr=min(sdBox(p-vec3(-4.3,28.,9.3),vec3(.05,1.,.05)),sdBox(p-vec3(-4.3,28.4,9.3),vec3(.45,.05,.05)));
+      float dp=max(max(abs(p.x+4.3)-.22,abs(dO-.15)-.2),max(max(p.y-21.6,Y0-p.y),-p.z));
+      U(min(min(bf,cr),dp),13)
+      // parabolic hood over the Orion wall
+      if(p.x>0.&&dO<3.5){
+        float zz=p.z-.3,va=21.5-11.*zz*zz/64.,sl=22.*abs(zz)/64.;
+        float hd=abs(p.y-va)/sqrt(1.+sl*sl)-.25;
+        float P=.3+1.9*clamp((p.y-10.5)/11.,0.,1.);
+        U(max(max(hd,dO-P),max(-dO-.2,10.5-p.y)),17)
+      }
+    }
+  }else d=min(d,Y0-p.y-.3);
+  return d;
+}
+float clipD(vec3 p){
+  if(uClipN==0)return -1e9;
+  float c=uClipU==1?1e9:-1e9;
+  for(int i=0;i<uClipN;i++){float v=dot(uClip[i].xyz,p)-uClip[i].w;c=uClipU==1?min(c,v):max(c,v);}
+  return c;
+}
+int gHM;bool gHC,gEx;
+float march(vec3 ro,vec3 rd,float tmax,int steps){
+  float t=.003,d=1.;gHM=0;gHC=false;gEx=false;int m=0;bool c=false;
+  for(int i=0;i<steps;i++){
+    vec3 p=ro+rd*t;d=map(p);m=gM;c=false;
+    if(gClip){float cd=clipD(p);if(cd>d){d=cd;c=true;}}
+    if(d<.0015+.0005*t){gHM=m;gHC=c;return t;}
+    t+=d*.8;
+    if(t>tmax||(p.y>36.&&rd.y>0.))return 1e9;
+  }
+  // out of steps: a hit if the ray ended on a surface; a grazing ray that is still clear goes on, but never counts as lit
+  if(d<.03+.002*t){gHM=m;gHC=c;return t;}
+  gEx=true;return 1e9;
+}
+vec3 nrm(vec3 p){const vec2 e=vec2(1.,-1.)*.003;return normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx));}
+float glass(vec3 ro,vec3 rd,float tmax,out vec3 n){
+  float tb=1e9;n=vec3(0.);
+  for(int i=0;i<4;i++){
+    float t;vec3 nn;
+    if(i==0){t=(G-ro.x)/rd.x;nn=vec3(1.,0.,0.);}else if(i==1){t=(-G-ro.x)/rd.x;nn=vec3(1.,0.,0.);}else if(i==2){t=(G-ro.z)/rd.z;nn=vec3(0.,0.,1.);}else{t=(-G-ro.z)/rd.z;nn=vec3(0.,0.,1.);}
+    if(t>.002&&t<tmax&&t<tb){vec3 p=ro+rd*t;float w=i<2?abs(p.z):abs(p.x);
+      if(p.y>0.&&p.y<YB&&w<G&&!(gClip&&clipD(p)>0.)){tb=t;n=nn;}}
+  }
+  return tb;
+}
+float shadow(vec3 ro,vec3 rd,float tmax){
+  gLay=ALL;gClip=uClipLight==1;
+  float t=march(ro,rd,tmax,128);
+  if(t<tmax||gEx)return 0.;
+  vec3 n;float tg=glass(ro,rd,tmax,n);
+  if(tg<tmax)return OP(7)?.86:0.;
+  return 1.;
+}
+bool gLobe=true;
+vec3 sky(vec3 rd){
+  float mu=max(rd.y,0.);
+  vec3 cl=mix(vec3(.95,1.05,1.2),vec3(.28,.5,1.15),pow(mu,.45));
+  float cs=max(dot(rd,gSun),0.);
+  cl+=vec3(1.,.85,.6)*(.5*pow(cs,12.)+(gLobe?2.5*pow(cs,300.):0.))*step(0.,gSun.y);
+  vec3 ov=vec3(.75,.77,.8)*(1.+2.*mu)/3.*1.6;
+  vec3 c=mix(cl,ov,min(uSkyT,1.))*uSkyI;
+  if(uSkyT>1.5)c=(.55+.55*cos(6.2831853*(vec3(0.,.33,.67)+atan(rd.z,rd.x)/6.2831853+rd.y*.35)))*1.3*uSkyI;
+  if(rd.y<0.)c=mix(c,(uSkyT>1.5?c*.35:vec3(.16,.16,.15)*uSkyI),smoothstep(0.,-.05,rd.y));
+  return c;
+}
+vec3 rodL(vec3 a,float cosA){
+  vec3 L=sky(normalize(a+vec3(0.,.4,0.)))*.5;
+  float cs=dot(gSun,a);
+  if(cs>.03){float as=acos(cs),al=acos(clamp(cosA,0.,1.));const float rho=.035;
+    L+=gSunE*max(0.,1.-abs(al-as)/rho)/(6.2832*max(sin(as),rho)*rho);}
+  return L*.88;
+}
+float hash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vnoise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+  return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+const vec3 YEL=vec3(.85,.62,.06),RED=vec3(.72,.09,.07),BLU=vec3(.09,.22,.68),GRN=vec3(.12,.46,.22);
+vec3 albedo(int m,vec3 p){
+  if(uView==1)return vec3(.62);
+  vec3 c=vec3(.44,.43,.41);
+  float mott=.92+.16*vnoise(p*1.7)*vnoise(p*7.+3.);
+  // painted reveals of the cannons
+  if(m==1||m==2||m==3||m==9){
+    vec3 q=p-uC1;float hq=dot(q,uA1);if(length(q-hq*uA1)<.82&&abs(hq)<3.)return YEL;
+    q=p-uC2;if(max(abs(dot(q,uU2))-.75,abs(dot(q,uV2))-.85)<.015&&abs(dot(q,uA2))<3.)return RED;
+    q=p-uC3;if(max(abs(dot(q,uU3))-.7,abs(dot(q,uV3))-.7)<.015&&abs(dot(q,uA3))<2.6)return GRN;
+  }
+  if(m==1||m==8){
+    float dO=shellOuter(p);vec2 ap=abs(p.xz);
+    float phi=atan(p.x,p.z);if(phi<0.)phi+=6.2831853;
+    float ys=Y0+1.5+4.2*spiralS(phi);
+    vec3 pc=ap.x>ap.y?(p.x>0.?(abs(p.z)<5.?RED:YEL):GRN):(p.z>0.?BLU:YEL);
+    if(m==8){if(dO<.345&&p.y>ys-.36)return pc;}
+    else{
+      if(abs(p.y-ys)<.088&&dO<-.004&&dO>-gTh+.004)return pc;
+      if(p.y<9.3)c=vec3(.40,.385,.36);
+      float u=ap.x>ap.y?p.z:p.x,fy=(p.y-Y0)/2.7,fu=u/2.26;
+      float jy=abs(fract(fy+.5)-.5)*2.7,ju=abs(fract(fu+.5)-.5)*2.26;
+      c*=.93+.14*hash(vec3(floor(fu),floor(fy),ap.x>ap.y?1.:2.));
+      c*=1.-.22*(1.-smoothstep(.012,.04,jy));
+      c*=1.-.13*(1.-smoothstep(.008,.03,ju));
+      c*=.95+.1*vnoise(vec3(p.x*3.,p.y*.3,p.z*3.));
+      vec2 th2=vec2(abs(fract(fu*2.+.5)-.5)*1.13,abs(fract(fy*2.+.5)-.5)*1.35);
+      c*=1.-.35*(1.-smoothstep(.02,.035,length(th2)));
+    }
+  }
+  if(m==3){float sx=p.z/.8308;c=vec3(.47,.46,.44)*(.95+.1*hash(vec3(floor(p.x/2.26),floor(sx/2.26),3.)));vec2 jt=abs(fract(vec2(p.x,sx)/2.26+.5)-.5)*2.26;c*=1.-.4*(1.-smoothstep(.012,.035,min(jt.x,jt.y)));}
+  if(m==2||m==9||m==13||m==17){c*=.88+.24*vnoise(p*2.2);}
+  if(m==18)return vec3(.36,.23,.13)*(.8+.4*vnoise(vec3(p.x*9.,p.y*40.,p.z*9.)));
+  if(m==4||m==15||m==16)c=vec3(.36,.355,.345);
+  if(m==5||m==14)c=vec3(.40,.39,.37);
+  if(m==6)c=vec3(.42,.41,.39);
+  if(m==7)c=vec3(.50,.49,.47);
+  if(m==11)return vec3(.12,.16,.08)*(.8+.4*vnoise(p*.4));
+  if(m==12||m==13||m==17)c=vec3(.45,.44,.42);
+  return c*mott;
+}
+vec3 matCol(int m){
+  if(m==1)return vec3(.62,.62,.6);if(m==2)return vec3(.45,.5,.6);if(m==3)return vec3(.25,.3,.42);
+  if(m==4||m==16)return vec3(.55,.45,.35);if(m==5)return vec3(.85,.3,.25);if(m==6)return vec3(.75,.6,.3);if(m==18)return vec3(.55,.33,.16);
+  if(m==7)return vec3(.9,.85,.6);if(m==8)return vec3(.3,.65,.45);if(m==9)return vec3(.95,.75,.15);
+  if(m==10)return vec3(.4,.9,.95);if(m==11)return vec3(.2,.28,.16);if(m==12||m==15)return vec3(.6,.4,.6);
+  if(m==13||m==17)return vec3(.5,.5,.8);if(m==14)return vec3(.5,.42,.4);if(m==20)return vec3(.5,.8,.9);return vec3(.5);
+}
+vec3 provCol(int m){
+  const vec3 D=vec3(.25,.72,.42),P=vec3(.92,.66,.14),I=vec3(.85,.3,.24);
+  if(m==2||m==3)return D;
+  if(m==1||m==5||m==7||m==8||m==9||m==10||m==13||m==17||m==20)return P;
+  return I;
+}
+bool inside(vec3 p){
+  if(p.y>Y0){float dO=shellOuter(p);return dO<-gTh&&dot(p-P0,NR)<0.;}
+  return max(abs(p.x),abs(p.z))<G&&p.y>0.;
+}
+vec3 cosDir(vec3 n){
+  float a=6.2831853*rng(),r=sqrt(rng());
+  vec3 t=normalize(abs(n.y)<.9?cross(n,vec3(0.,1.,0.)):cross(n,vec3(1.,0.,0.))),b=cross(n,t);
+  return normalize(t*(r*cos(a))+b*(r*sin(a))+n*sqrt(max(0.,1.-r*r)));
+}
+// openings used to guide bounce directions (mixture sampling, weighted by the combined pdf)
+const float PSEL[12]=float[12](.12,.12,.12,.06,.045,.045,.045,.045,.1,.1,.1,.1);
+void portal(int k,out vec3 c,out vec3 u,out vec3 v,out vec2 h){
+  if(k==0){c=uC1;u=uU1;v=uV1;h=vec2(.75);}
+  else if(k==1){c=uC2;u=uU2;v=uV2;h=vec2(.75,.85);}
+  else if(k==2){c=uC3+uA3*.2;u=uU3;v=uV3;h=vec2(.7);}
+  else if(k==3){c=vec3(-A+.1,Y0+1.4,3.5);u=vec3(0.,0.,1.);v=vec3(0.,1.,0.);h=vec2(2.2,1.4);}
+  else if(k>=8){c=uSc[k-8];u=uSu[k-8];v=uSv[k-8];h=uSh[k-8];}
+  else{float sg=(k==4||k==6)?1.:-1.;v=vec3(0.,1.,0.);h=vec2(A-.3,.125);
+    if(k<6){c=vec3(sg*(A-.12),Y0+.175,0.);u=vec3(0.,0.,1.);}else{c=vec3(0.,Y0+.175,sg*(A-.12));u=vec3(1.,0.,0.);}}
+}
+bool portalOpen(int k){return k<3?OP(k+1):k==3?OP(6):k<8?OP(5):OP(4);}
+float portalPdf(vec3 x,vec3 w,out float closed){
+  float s=0.;closed=0.;
+  for(int k=0;k<12;k++){
+    if(!portalOpen(k)){closed+=PSEL[k];continue;}
+    vec3 c,u,v;vec2 h;portal(k,c,u,v,h);vec3 n=cross(u,v);float dn=dot(w,n);if(abs(dn)<1e-4)continue;
+    float t=dot(c-x,n)/dn;if(t<=0.)continue;vec3 q=x+w*t-c;
+    if(abs(dot(q,u))<h.x&&abs(dot(q,v))<h.y)s+=PSEL[k]*t*t/(4.*h.x*h.y*abs(dn));
+  }
+  return s;
+}
+const vec3 LUM=vec3(.2126,.7152,.0722);
+// stored light: probes in the air next to every surface hold the mean incoming radiance and its dominant direction
+bool gIndoor=false,gNoDir=false;
+vec3 cacheEs(highp sampler3D SC,vec3 p,vec3 n,float tapr){
+  // seven taps spread over the surface around the point, so neighbouring probes share their samples
+  vec3 t1=normalize(abs(n.y)<.9?cross(n,vec3(0.,1.,0.)):cross(n,vec3(1.,0.,0.))),t2=cross(n,t1);
+  // a wall that leans in over the floor has a normal that points down: keep the lookup above the floor it stands on,
+  // or it would read the outdoor probes under the edge of the slab
+  bool fl=p.y>Y0-.02;vec3 q0=p+n*.22;if(fl)q0.y=max(q0.y,Y0+.03);
+  // next to a leaning or curved wall the offset point can land inside the wall itself, and the lookup would then take the
+  // outdoor store: a white hairline where floor or tribune meets the shell. Push such a point back into the room.
+  if(q0.y>Y0){float d0=shellOuter(q0)+gTh;
+    if(d0>-.1){float dp=shellOuter(p)+gTh;
+      if(dp<.03){const vec2 e=vec2(.04,0.);vec3 gr=normalize(vec3(shellOuter(q0+e.xyy)-shellOuter(q0-e.xyy),shellOuter(q0+e.yxy)-shellOuter(q0-e.yxy),shellOuter(q0+e.yyx)-shellOuter(q0-e.yyx)));q0-=gr*(d0+.14);}}}
+  vec4 a=vec4(0.);vec3 b=vec3(0.);float zo=inside(q0)?0.:.5;gIndoor=zo<.25; // rooms and outdoors are kept in separate stores
+  // the files solved ahead of time are already smooth: one filtered read is enough; the live trace still gets seven
+  if(tapr<=0.){vec3 g=clamp((q0-uGMin)/uVox,vec3(.5),uGDim-.5);vec3 uv=vec3(g.x/uGDim.x,g.y/uGDim.y,g.z/(4.*uGDim.z)+zo);a=texture(SC,uv);b=texture(SC,uv+vec3(0.,0.,.25)).rgb;}
+  if(tapr>0.)for(int i=0;i<7;i++){
+    float an=float(i)*1.0472;vec3 q=q0+(i==0?vec3(0.):(t1*cos(an)+t2*sin(an))*tapr);if(fl)q.y=max(q.y,Y0+.03);
+    vec3 g=clamp((q-uGMin)/uVox,vec3(.5),uGDim-.5);
+    vec3 uv=vec3(g.x/uGDim.x,g.y/uGDim.y,g.z/(4.*uGDim.z)+zo);
+    float w=i==0?1.5:1.;
+    vec4 ai=texture(SC,uv)*w;vec3 bi=texture(SC,uv+vec3(0.,0.,.25)).rgb*w;a+=ai;b+=bi;
+  }
+  if(a.a<.05){vec3 q=p+n*.5;if(fl)q.y=max(q.y,Y0+.03);vec3 g=clamp((q-uGMin)/uVox,vec3(.5),uGDim-.5);vec3 uv=vec3(g.x/uGDim.x,g.y/uGDim.y,g.z/(4.*uGDim.z)+zo);a=texture(SC,uv);b=texture(SC,uv+vec3(0.,0.,.25)).rgb;}
+  if(a.a<.02)return vec3(0.);
+  vec3 A0=max(a.rgb/a.a,0.);b/=a.a;
+  if(gNoDir)return PI*A0; // the light at the point, whichever way the surface faces
+  return PI*A0*clamp(1.+2.*dot(b,n)/(dot(A0,LUM)+1e-5),.15,3.);
+}
+vec3 cacheE(vec3 p,vec3 n){return cacheEs(uCache,p,n,uTapR);}
+// direct light, recomputed for every view: the sun across its disc, and the Orion rods as small area sources
+vec3 directE(vec3 p,vec3 ps,vec3 n,bool jit,bool fast){
+  vec3 Ein=vec3(0.);
+  if(uVplMode>.5&&inside(p+n*.05))return Ein; // in the light solve, sun patches indoors are summed as point sources instead
+  if(gSunE.x+gSunE.z>0.){
+    vec3 sd=gSun;
+    if(jit){float a=6.2831853*rng(),r=.0046*sqrt(rng());vec3 t1=normalize(cross(gSun,vec3(.1,1.,.2))),t2=cross(gSun,t1);sd=normalize(gSun+t1*(r*cos(a))+t2*(r*sin(a)));}
+    float c=dot(n,sd);
+    if(c>0.)Ein+=gSunE*c*shadow(ps,sd,400.);
+  }
+  if(OP(0)&&gSun.x>.05&&gSunE.x>0.){
+    for(int i=0;i<NSTAR;i++){
+      vec3 a=uStarA[i],l=uStarP[i]-a*.125-p;float dist=length(l);vec3 w=l/dist;
+      float cx=dot(n,w),cl=dot(w,a);
+      if(cx>0.&&cl>0.){
+        float cs=dot(gSun,a);
+        if(cs>.03){float wr=max(0.,1.-abs(acos(clamp(cl,0.,1.))-acos(cs))/.035);
+          if(wr>0.){
+            float v=fast?(inside(ps)?1.:0.):shadow(ps,w,dist-.03);
+            Ein+=gSunE*.88*wr/(6.2832*max(sqrt(1.-cs*cs),.035)*.035)*cx*cl*PI*uStarR[i]*uStarR[i]/max(dist*dist,.36)*v;
+          }}
+      }
+    }
+  }
+  return Ein;
+}
+float gDepth;
+vec3 render(vec3 ro,vec3 rd){
+  gDepth=500.;vec3 L=vec3(0.),thr=vec3(1.);bool cam=true;int nb=0;
+  for(int it=0;it<10;it++){
+    gLay=cam?uLay:ALL;gClip=cam||uClipLight==1;gLobe=cam;
+    int lay=gLay;bool clp=gClip;
+    float t=march(ro,rd,400.,cam?220:110);int m=gHM;bool cut=gHC;
+    vec3 gn;float tg=(cam&&((uLay>>8)&1)==0)?1e9:glass(ro,rd,min(t,400.),gn);
+    bool gl=false;
+    if(it==0)gDepth=min(min(t,tg),500.);
+    if(tg<t){
+      if(!OP(7)){t=tg;m=14;gl=true;cut=false;}
+      else if(uView==2||uView==3){t=tg;m=20;gl=true;cut=false;}
+      else{
+        float F=.04+.96*pow(1.-abs(dot(rd,gn)),5.);
+        if(uMode!=1){L+=thr*F*vec3(.9)*uSkyI;thr*=vec3(.86,.9,.88)*(1.-F);}
+        else if(rng()<F){ro=ro+rd*tg;gn*=sign(-dot(rd,gn));ro+=gn*.002;rd=reflect(rd,gn);continue;}
+        else thr*=vec3(.86,.9,.88);
+      }
+    }
+    // sunbeams: single scattering in the air inside the building
+    if(cam&&uBeams>0.&&gSunE.x>0.&&uView<2){
+      float tl=min(t,150.);int ns=uMode==1?1:4;vec3 acc=vec3(0.);
+      for(int k=0;k<ns;k++){vec3 pv=ro+rd*tl*(float(k)+rng())/float(ns);if(inside(pv))acc+=shadow(pv,gSun,300.);}
+      L+=thr*uBeams*tl*gSunE*acc/float(ns)*.0796;
+    }
+    if(t>1e8){
+      if(cam){gDepth=2000.;return uBg;}
+      vec3 s=sky(rd);
+      L+=min(thr*s,vec3(cam?1e4:6.));break;
+    }
+    vec3 p=ro+rd*t;
+    if(cut&&cam){gDepth=2000.;return m==11?vec3(.45,.4,.36):vec3(.8,.22,.14);}
+    vec3 n;
+    if(gl)n=gn;else{gLay=lay;gClip=false;n=nrm(p);}
+    if(dot(n,rd)>0.)n=-n;
+    if(m==10){
+      int bi=0;float bd=1e9;for(int i=0;i<NSTAR;i++){vec3 q=p-uStarP[i];float dd=dot(q,q);if(dd<bd){bd=dd;bi=i;}}
+      vec3 a=uStarA[bi];float ca=dot(rd,a);
+      if(cam&&uView>=2&&uView<5){gDepth=2000.;return uView==2?matCol(10):uView==3?provCol(10):n*.5+.5;}
+      L+=thr*(ca>0.?rodL(a,ca):vec3(.03));break;
+    }
+    if(cam&&uView>=2&&uView<5){
+      vec3 c=uView==2?matCol(m):uView==3?provCol(m):n*.5+.5;
+      if(uView!=4)c*=.5+.5*max(dot(n,normalize(vec3(.4,.8,.3))),0.)+.15*max(dot(n,-rd),0.);
+      gDepth=2000.;return c;
+    }
+    vec3 alb=albedo(m,p);
+    if(uView==5&&cam)alb=vec3(1.);
+    vec3 ps=p+n*.006;
+    vec3 Ein=directE(p,ps,n,uMode==1||(uMode==2&&!uCameraIsMoving),uMode==0);
+    if(uMode==0){
+      gLay=ALL;gClip=false;
+      float ao=clamp(map(p+n*.25)/.25,0.,1.)*.5+clamp(map(p+n*.9)/.9,0.,1.)*.5;
+      bool ins=inside(ps);vec3 amb=(ins?vec3(.6)*uSkyI*.05:sky(normalize(n+vec3(0.,.6,0.)))*.8)*PI*(.4+.6*ao);
+      float lamp=uLamp*max(dot(n,-rd),0.)/(1.+.004*t*t);
+      L+=thr*alb/PI*(Ein+amb)+thr*alb*lamp/uExp;
+      break;
+    }
+    if(uMode==2){L+=thr*alb/PI*(Ein+cacheE(p,n));break;}
+    L+=min(thr*alb/PI*Ein,vec3(cam?400.:6.));
+    nb++;
+    if(nb>uBounces)break;
+    vec3 wo;
+    if(p.y>Y0&&inside(ps)){
+      wo=cosDir(n);
+      if(rng()<.5){
+        float rs=rng(),acc=0.;int k=11;for(int i=0;i<12;i++){acc+=PSEL[i];if(rs<acc){k=i;break;}}
+        if(portalOpen(k)){vec3 c,u,v;vec2 h;portal(k,c,u,v,h);wo=normalize(c+u*(rng()*2.-1.)*h.x+v*(rng()*2.-1.)*h.y-ps);}
+      }
+      float cw=dot(n,wo);if(cw<=0.)break;
+      float closed,pp=portalPdf(ps,wo,closed);
+      thr*=alb*(cw/PI)/((.5+.5*closed)*cw/PI+.5*pp);
+    }else{wo=cosDir(n);thr*=alb;}
+    if(nb>2){float q=clamp(max(thr.x,max(thr.y,thr.z)),.05,1.);if(rng()>q)break;thr/=q;}
+    ro=ps;rd=wo;cam=false;
+  }
+  return L;
+}
+// one probe sample for the stored light: radiance arriving at an air point c from direction w.
+// Surfaces it sees are lit by the direct sun plus the light already stored, so every pass adds a bounce.
+vec3 probe(vec3 c,vec3 w){
+  gLay=ALL;gClip=uClipLight==1;gLobe=false;
+  float t=march(c,w,400.,110);int m=gHM;bool ex=gEx;
+  vec3 thr=vec3(1.),gn;float tg=glass(c,w,min(t,400.),gn);
+  if(tg<t){if(!OP(7))return vec3(0.);thr=vec3(.86,.9,.88);}
+  if(t>1e8)return ex?vec3(0.):thr*sky(w);
+  vec3 p=c+w*t;gLay=ALL;gClip=false;vec3 n=nrm(p);if(dot(n,w)>0.)n=-n;
+  if(m==10){
+    int bi=0;float bd=1e9;for(int i=0;i<NSTAR;i++){vec3 q=p-uStarP[i];float dd=dot(q,q);if(dd<bd){bd=dd;bi=i;}}
+    if(uVplMode>.5)return vec3(0.);
+    float ca=dot(w,uStarA[bi]);return thr*(ca>0.?min(rodL(uStarA[bi],ca),vec3(8.)):vec3(.03));
+  }
+  vec3 alb=albedo(m,p),ps=p+n*.006;
+  return thr*min(alb/PI*(directE(p,ps,n,true,false)+cacheE(p,n)),vec3(8.));
+}
+
+`;
+const FS_VIEW=FS_COMMON+`
+// camera rays, sample jitter and progressive accumulation follow the renderer's raytracing_main chunk;
+// the alpha channel carries the first-hit depth so the screen pass can smooth without crossing edges
+void main(void){
+  vec3 camRight   = vec3( uCameraMatrix[0][0],  uCameraMatrix[0][1],  uCameraMatrix[0][2]);
+  vec3 camUp      = vec3( uCameraMatrix[1][0],  uCameraMatrix[1][1],  uCameraMatrix[1][2]);
+  vec3 camForward = vec3(-uCameraMatrix[2][0], -uCameraMatrix[2][1], -uCameraMatrix[2][2]);
+  seed = uvec2(uFrameCounter, uFrameCounter + 1.0) * uvec2(gl_FragCoord);
+  randNumber = 0.0;
+  blueNoise = texelFetch(uBlueNoiseTexture, ivec2(mod(floor(gl_FragCoord.xy), 128.0)), 0).r;
+  vec2 pixelOffset = vec2( tentFilter(rng()), tentFilter(rng()) );
+  pixelOffset *= uCameraIsMoving ? 0.5 : 1.0;
+  vec2 pixelPos = ((gl_FragCoord.xy + vec2(0.5) + pixelOffset) / uResolution) * 2.0 - 1.0;
+  if(uUseOrthographicCamera){
+    rayDirection = camForward;
+    rayOrigin = cameraPosition + camRight*pixelPos.x*uOrthoH*(uULen/uVLen) + camUp*pixelPos.y*uOrthoH;
+  }else{
+    rayDirection = normalize( (camRight * pixelPos.x * uULen) + (camUp * pixelPos.y * uVLen) + camForward );
+    rayOrigin = cameraPosition;
+  }
+  gSun=uSun;gSunE=uSunE;
+  if(uDay==1&&uMode==1){vec4 s=uSunDay[min(int(rng()*24.),23)];gSun=s.xyz;gSunE=uSunE*s.w;}
+  vec3 c=render(rayOrigin,rayDirection);
+  if(uView==5&&gDepth<999.)c=vec3(dot(c,vec3(.2126,.7152,.0722))*PI*5700.);
+  else c=min(c,vec3(2000.));
+  if(c.x!=c.x||c.y!=c.y||c.z!=c.z)c=vec3(0.);
+  vec4 currentPixel = vec4(c, gDepth);
+  vec4 previousPixel = texelFetch(uPreviousTexture, ivec2(gl_FragCoord.xy), 0);
+  if (uReset){ previousPixel.rgb = vec3(0.0); } // this page restarts the accumulation on every change instead of leaving a motion trail
+  else if (uFrameCounter == 1.0){ previousPixel.rgb *= (1.0 / uPreviousSampleCount) * 0.5; currentPixel.rgb *= 0.5; }
+  else if (uCameraIsMoving){ previousPixel.rgb *= 0.5; currentPixel.rgb *= 0.5; }
+  pc_fragColor = vec4(previousPixel.rgb + currentPixel.rgb, currentPixel.a);
+}`;
+/* bake pass: one layer of the 3D light store per draw. Layers 0..D-1 hold the mean radiance, D..2D-1 its luminance-weighted direction */
+const FS_BAKE=FS_COMMON+`
+void main(void){
+  ivec2 ip=ivec2(gl_FragCoord.xy);int L=int(uLayer),D=int(uGDim.z),sec=L/D;bool isB=(sec&1)==1;int lz=L-sec*D;
+  vec3 c=uGMin+(vec3(float(ip.x),float(ip.y),float(lz))+.5)*uVox;
+  gSun=uSun;gSunE=uSunE;gLay=ALL;gClip=false;
+  if(uSdfMode>.5){pc_fragColor=vec4(map(uGMin+(vec3(float(ip.x),float(ip.y),uLayer)+.5)*uVox));return;} // offline: distance field for contact shading
+  // two stores share the lattice: one for points in the rooms, one for points outdoors, so a 24 cm wall never lets the filter mix them
+  if(inside(c)==(sec>=2)){pc_fragColor=vec4(0.);return;}
+  float d=map(c);
+  if(d<=0.||d>.5){pc_fragColor=vec4(0.);return;}
+  seed=uvec2(uint(ip.x)*7919u+uint(lz)*104729u+13u,uint(ip.y)*6151u+uint(uBakeN)*3571u+7u);
+  randNumber=0.;blueNoise=0.;rng();
+  bool ins=c.y>Y0&&inside(c);vec3 val=vec3(0.);
+  const float iN=.1; // a fixed count with no early exit: some Direct3D drivers refuse a sampling loop that can stop early
+  for(int sIdx=0;sIdx<10;sIdx++){
+    float z=rng()*2.-1.,ph=rng()*6.2831853,sr=sqrt(max(0.,1.-z*z));vec3 w=vec3(sr*cos(ph),z,sr*sin(ph));
+    float pdf=.0795775;
+    if(ins){
+      if(rng()<.5){
+        float rs=rng(),acc=0.;int k=11;for(int i=0;i<12;i++){acc+=PSEL[i];if(rs<acc){k=i;break;}}
+        if(portalOpen(k)){vec3 pc,u,v;vec2 h;portal(k,pc,u,v,h);w=normalize(pc+u*(rng()*2.-1.)*h.x+v*(rng()*2.-1.)*h.y-c);}
+      }
+      float closed,pp=portalPdf(c,w,closed);pdf=(.5+.5*closed)*.0795775+.5*pp;
+    }
+    vec3 Lr=min(probe(c,w)*(.0795775/pdf),vec3(uSkyI>0.?4.:.3)); // in the sun-only trace what random rays still find is sunlit ground and gutter seen through an opening: rare and bright, so it is capped low
+    if(Lr.x!=Lr.x||Lr.y!=Lr.y||Lr.z!=Lr.z)Lr=vec3(0.);
+    val+=(isB?dot(Lr,LUM)*w:Lr)*iN;
+  }
+  // The few square metres the sun reaches indoors are far too small to be found by random rays (that gave scattered bright
+  // dots). They are listed ahead of each solve as point sources; six of them are summed exactly per pass, in rotation.
+  if(uVplMode>.5&&sec<2&&uVplCount>0){
+    for(int j=0;j<6;j++){int k=int(mod(uBakeN*6.+float(j),float(uVplCount)));
+      vec3 dv=uVplP[k]-c;float r2=dot(dv,dv),r=sqrt(r2);vec3 wv=dv/max(r,1e-4);
+      float cv=max(dot(uVplN[k],-wv),0.);
+      if(cv>0.){float vis=shadow(c,wv,max(r-.12,.01));
+        vec3 rad=uVplF[k]*(cv*vis/max(r2,.5))*(.0795775*float(uVplCount)/6.);
+        val+=isB?dot(rad,LUM)*wv:rad;}}
+  }
+  if(val.x!=val.x||val.y!=val.y||val.z!=val.z)val=vec3(0.);
+  vec4 prev=texelFetch(uCache,ivec3(ip,L),0);
+  pc_fragColor=vec4(mix(prev.rgb,val,prev.a<.5?1.:uAlpha),1.);
+}`;
+/* which points indoors does the sun reach? Every texel of the sun's depth view whose surface lies inside the building */
+const FS_VPL=`precision highp float;precision highp int;precision highp sampler2D;
+uniform sampler2D uShadowMap;uniform mat4 uSunInv;uniform vec3 uSun,uLo,uExt;uniform int uOpen,uPart;uniform float uN;
+${GL_CONST}
+float gTh;
+bool OP(int b){return ((uOpen>>b)&1)==1;}
+${GL_SHELL}
+bool inside(vec3 p){
+  if(p.y>Y0){float dO=shellOuter(p);return dO<-gTh&&dot(p-P0,NR)<0.;}
+  return max(abs(p.x),abs(p.z))<G&&p.y>0.;
+}
+
+void main(){vec2 f=floor(gl_FragCoord.xy);vec4 acc=vec4(0.);
+  for(int j=0;j<4;j++)for(int i=0;i<4;i++){vec2 uv=(f+(vec2(float(i),float(j))+.5)/4.)/uN;float z=texture(uShadowMap,uv).r;
+    if(z<1.){vec4 h=uSunInv*vec4(uv*2.-1.,z*2.-1.,1.);vec3 p=h.xyz/h.w+uSun*.06;if(inside(p))acc+=vec4(p,1.);}}
+  // packed into plain bytes, in two passes: mean position at 16 bits per axis, and the count of sub-samples
+  if(acc.w<.5){pc_fragColor=vec4(0.);return;}
+  vec3 q=clamp((acc.xyz/acc.w-uLo)/uExt,0.,1.)*65535.;vec3 hi=floor(q/256.),lo=floor(q-hi*256.);
+  pc_fragColor=uPart==0?vec4(hi.x,lo.x,hi.y,lo.y)/255.:vec4(hi.z,lo.z,acc.w*15.,255.)/255.;}`;
+/* the renderer's own vertex and screen-copy shaders, unchanged */
+const VS=`precision highp float;precision highp int;void main(){gl_Position = vec4( position, 1.0 );}`;
+const FS_COPY=`precision highp float;precision highp int;precision highp sampler2D;
+uniform sampler2D uRayTracedImageTexture;
+void main(){pc_fragColor = texelFetch(uRayTracedImageTexture, ivec2(gl_FragCoord.xy), 0);}`;
+/* screen output: the renderer's averaging pass, with exposure, a filmic curve, false colour and a fading edge-aware smoothing added */
+const FS_OUT=`precision highp float;precision highp int;precision highp sampler2D;
+uniform sampler2D uRayTracedImageTexture;uniform float uOneOverSampleCounter,uExp,uLuxD;uniform int uView,uStride,uLog;uniform vec2 uSize;
+vec3 turbo(float x){x=clamp(x,0.,1.);
+  vec3 a=vec3(.1357,.0914,.1066),b=vec3(4.5974,2.1856,12.5925),c=vec3(-42.3277,4.8052,-60.1097),d=vec3(130.5887,-14.0195,109.0745),e=vec3(-150.5666,4.2109,-88.5066),f=vec3(58.1375,2.7747,26.8183);
+  return clamp(a+x*(b+x*(c+x*(d+x*(e+x*f)))),0.,1.);}
+void main(){
+  ivec2 px=ivec2(gl_FragCoord.xy);
+  if(uLog==1){px=ivec2(gl_FragCoord.xy/16.*uSize);}
+  vec4 c0=texelFetch(uRayTracedImageTexture,px,0);vec3 c=c0.rgb*uOneOverSampleCounter;
+  if(uLog==1){float l=dot(c,vec3(.2126,.7152,.0722));pc_fragColor=vec4(clamp((log2(max(l,1e-6))+14.)/28.,0.,1.),c0.a<499.?1.:0.,0.,1.);return;}
+  if(c0.a>999.){pc_fragColor=vec4(c,1.);return;}
+  if(uStride>0&&c0.a<499.){
+    vec3 acc=vec3(0.);float ws=0.;ivec2 mxp=ivec2(uSize)-1;
+    for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){
+      vec4 s=texelFetch(uRayTracedImageTexture,clamp(px+ivec2(i,j)*uStride,ivec2(0),mxp),0);
+      vec3 sc=s.rgb*uOneOverSampleCounter;
+      float w=exp(-float(i*i+j*j)*.35)*exp(-abs(s.a-c0.a)/(.006*c0.a+.03));
+      float sx=uView==5?uExp*.0:uExp;float l=dot(sc,vec3(.2126,.7152,.0722));
+      acc+=sc/(1.+l*sx)*w;ws+=w;
+    }
+    acc/=ws;float la=dot(acc,vec3(.2126,.7152,.0722));c=uView==5?acc:acc/max(1.-la*uExp,.02);
+  }
+  if(uView==5){pc_fragColor=vec4(turbo(log(max(c.x,1.))/log(10.)/uLuxD),1.);return;}
+  c*=uExp;
+  c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
+  c=pow(clamp(c,0.,1.),vec3(1./2.2));
+  c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;
+  pc_fragColor=vec4(c,1.);
+}`;
+
+/* ---------- state ---------- */
+const S={
+  cam:{mode:'orbit',tgt:[-2,15,0],yaw:38,pitch:10,dist:92,pos:[0,8,0],ortho:false,fov:50},
+  date:'2026-04-03',min:630,sky:0,sunI:1,man:false,az:120,alt:35,play:0,rot:0,
+  mode:2,gi:'pre',sunTrace:new URLSearchParams(location.search).get('trace')=='1',view:0,bounces:4,q:matchMedia('(pointer:coarse)').matches?0.5:0.75,auto:true,ev:0,exp:1,
+  beams:false,day:false,lamp:false,den:true,lay:3071,open:223,
+  planes:[
+    {name:'Transverse plane, east–west position',n:[1,0,0],v:0,min:-13,max:13,on:false,flip:false},
+    {name:'Longitudinal plane, north–south position',n:[0,0,1],v:0,min:-13,max:13,on:false,flip:false},
+    {name:'Horizontal plane, upper limit',n:[0,1,0],v:8,min:-0.5,max:34,on:false,flip:false},
+    {name:'Horizontal plane, lower limit',n:[0,-1,0],v:6,min:-0.5,max:34,on:false,flip:false},
+    {name:'Free plane',n:[1,0,0],v:0,min:-20,max:20,on:false,flip:false,head:45,tilt:0}],
+  union:false,clipLight:false
+};
+let sunChangeT=0,camMoveT=0,camKey='',expForce=8000,dirty=true,lastChange=0,sun={az:0,alt:0,dir:[0,1,0],E:[0,0,0],skyI:1,day:new Float32Array(96)};
+const touch=()=>{dirty=true;lastChange=performance.now();};
+
+/* ---------- sun ---------- */
+const LAT=45.3836,LON=4.2863;
+function lastSunday(y,m){const d=new Date(Date.UTC(y,m+1,0));return d.getUTCDate()-d.getUTCDay();}
+function utcFor(dateStr,min){
+  const [y,mo,da]=dateStr.split('-').map(Number);
+  const a=Date.UTC(y,2,lastSunday(y,2),1),b=Date.UTC(y,9,lastSunday(y,9),1);
+  let t=Date.UTC(y,mo-1,da,0,min)-3600e3; const dst=(t>=a&&t<b); if(dst)t-=3600e3; return {t,dst};
+}
+function solar(t){
+  const JD=t/864e5+2440587.5,T=(JD-2451545)/36525,r=D2R,sin=Math.sin,cos=Math.cos;
+  const L0=(280.46646+T*(36000.76983+T*0.0003032))%360,M=357.52911+T*(35999.05029-0.0001537*T),e=0.016708634-T*(0.000042037+0.0000001267*T);
+  const C=sin(M*r)*(1.914602-T*(0.004817+0.000014*T))+sin(2*M*r)*(0.019993-0.000101*T)+sin(3*M*r)*0.000289;
+  const om=125.04-1934.136*T,lam=L0+C-0.00569-0.00478*sin(om*r);
+  const eps=23+(26+(21.448-T*(46.815+T*(0.00059-T*0.001813)))/60)/60+0.00256*cos(om*r);
+  const dec=Math.asin(sin(eps*r)*sin(lam*r));
+  const y=Math.tan(eps*r/2)**2;
+  const eot=4/r*(y*sin(2*L0*r)-2*e*sin(M*r)+4*e*y*sin(M*r)*cos(2*L0*r)-0.5*y*y*sin(4*L0*r)-1.25*e*e*sin(2*M*r));
+  const d=new Date(t),mins=d.getUTCHours()*60+d.getUTCMinutes()+d.getUTCSeconds()/60;
+  const tst=((mins+eot+4*LON)%1440+1440)%1440,ha=(tst/4-180)*r,la=LAT*r;
+  const alt=Math.asin(sin(la)*sin(dec)+cos(la)*cos(dec)*cos(ha))/r;
+  const az=((Math.atan2(sin(ha),cos(ha)*sin(la)-Math.tan(dec)*cos(la))/r+180)%360+360)%360;
+  return {az,alt};
+}
+const dirOf=(az,alt)=>{const a=(az-S.rot)*D2R;return [Math.sin(a)*Math.cos(alt*D2R),Math.sin(alt*D2R),-Math.cos(a)*Math.cos(alt*D2R)];};
+function sunEnergy(alt){ // relative units: sky radiance 1 ≈ 5700 cd/m², so 17.5 ≈ 100 klx on a surface facing the sun
+  if(alt<=-0.3)return [0,0,0];
+  const s=Math.max(Math.sin(alt*D2R),0.02),am=1/s,k=S.sky==0||S.sky==2?1:S.sky==0.5?0.4:0,f=Math.min(1,(alt+0.3)/1.5);
+  return [0.10,0.135,0.20].map(b=>20*Math.exp(-b*am)*k*S.sunI*f); // near-neutral white balance: the sun reads warm only when low
+}
+function updateSun(quick){ // quick: called on every step of a drag; the day's sun path and its drawing wait until the drag rests
+  let p; const u=utcFor(S.date,S.min);
+  if(S.man)p={az:S.az,alt:S.alt}; else p=solar(u.t);
+  sun.az=p.az;sun.alt=p.alt;sun.dir=dirOf(p.az,p.alt);sun.E=sunEnergy(p.alt);
+  // The sky is not equally bright all day: its light on the ground follows the sun's height (CIE daylight formulas: clear sky
+  // 0.8 + 15.5 sqrt(sin h) klx, overcast 0.3 + 21 sin h klx). So the sky light, indoors and out, rises and falls with the sun.
+  {const g=Math.max(Math.sin(p.alt*D2R),0),cl=(0.8+15.5*Math.sqrt(g))/16.3,ov=(0.3+21*g)/21.3*0.55,tw=Math.max(0,Math.min(1,(p.alt+7)/7));
+   sun.skyI=Math.max(0.002,(S.sky==1?ov:S.sky==0.5?0.5*(cl*0.9+ov):cl)*tw);}
+  sunChangeT=performance.now();
+  if(!quick){const day=sun.day,e0=Math.max(sun.E[0]+sun.E[1],1e-3);
+  const rise=[];for(let m=0;m<1440;m+=5){const q=solar(utcFor(S.date,m).t);if(q.alt>1)rise.push(m);}
+  for(let i=0;i<24;i++){const m=rise.length?rise[0]+(rise[rise.length-1]-rise[0])*(i+0.5)/24:720;const q=solar(utcFor(S.date,m).t),E=sunEnergy(q.alt);
+    day.set([...dirOf(q.az,q.alt),(E[0]+E[1])/e0],i*4);}}
+  const hh=Math.floor(S.min/60),mm=Math.floor(S.min%60),ts=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
+  const [y,mo,da]=S.date.split('-').map(Number),doy=Math.round((Date.UTC(y,mo-1,da)-Date.UTC(y,0,0))/864e5);
+  $('#r-time').textContent=S.man?'manual sun':S.date+' '+ts+(u.dst?' CEST':' CET');
+  {const a=p.az*D2R,h=Math.max(-12,p.alt)*D2R,sx=26*Math.sin(a),sy=-26*Math.cos(a),tx=26*Math.cos(h),ty=-26*Math.sin(h);
+   $('#d-az-s').setAttribute('cx',sx);$('#d-az-s').setAttribute('cy',sy);$('#d-az-l').setAttribute('x2',sx);$('#d-az-l').setAttribute('y2',sy);
+   $('#d-alt-s').setAttribute('cx',tx);$('#d-alt-s').setAttribute('cy',ty);$('#d-alt-l').setAttribute('x2',tx);$('#d-alt-l').setAttribute('y2',ty);}
+  $('#x-az').value=p.az;$('#x-alt').value=p.alt;$('#x-date').classList.toggle('on',!S.man);$('#x-date').setAttribute('aria-pressed',!S.man);
+  $('#r-az').textContent=p.az.toFixed(1)+'°';$('#r-alt').textContent=p.alt.toFixed(1)+'°'+(p.alt<0?' (below horizon)':'');
+  $('#s-time-o').textContent=ts;$('#b-lab').textContent=new Date(Date.UTC(y,mo-1,da)).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})+' · '+ts;
+  $('#s-doy').textContent='day '+doy;$('#s-day').value=doy;$('#s-date').value=S.date;$('#s-time').value=S.min;$('#b-time').value=S.min;
+  if(!quick)drawSunPath();touch();
+}
+function drawSunPath(){
+  const c=$('#sunpath'),x=c.getContext('2d'),W=c.width,H=c.height;x.clearRect(0,0,W,H);
+  const px=az=>30+(az-40)/(320-40)*(W-50),py=al=>H-28-al/70*(H-48);
+  const cs=getComputedStyle(document.documentElement),tk=n=>cs.getPropertyValue(n).trim();
+  x.font='18px IBM Plex Mono,monospace';x.fillStyle=tk('--mute');x.strokeStyle=tk('--mute');x.globalAlpha=.35;x.lineWidth=1;
+  for(const al of [0,20,40,60]){x.beginPath();x.moveTo(px(40),py(al));x.lineTo(px(320),py(al));x.stroke();}
+  x.globalAlpha=1;for(const al of [0,20,40,60])x.fillText(al+'°',0,py(al)+6);
+  [['E',90],['S',180],['W',270]].forEach(([l,a])=>{x.fillText(l,px(a)-6,H-4);});
+  const path=(d,col,w,al)=>{x.globalAlpha=al;x.beginPath();let on=false;for(let m=0;m<1440;m+=10){const q=solar(utcFor(d,m).t);if(q.alt<0){on=false;continue;}on?x.lineTo(px(q.az),py(q.alt)):x.moveTo(px(q.az),py(q.alt));on=true;}x.strokeStyle=col;x.lineWidth=w;x.stroke();x.globalAlpha=1;};
+  path('2026-06-21',tk('--mute'),2,.4);path('2026-12-21',tk('--mute'),2,.4);path(S.date,tk('--text'),3,1);
+  if(sun.alt>0){x.beginPath();x.arc(px(sun.az),py(sun.alt),8,0,7);x.fillStyle=tk('--yellow');x.fill();x.strokeStyle=tk('--text');x.lineWidth=2;x.stroke();}
+}
+
+/* ---------- camera ---------- */
+const VIEWS={
+  se:{mode:'orbit',yaw:38,pitch:10,dist:92},sw:{mode:'orbit',yaw:-40,pitch:9,dist:96},ne:{mode:'orbit',yaw:140,pitch:16,dist:92},nw:{mode:'orbit',yaw:225,pitch:16,dist:98},
+  plan:{mode:'orbit',yaw:0,pitch:89.9,dist:86,ortho:true},eS:{mode:'orbit',yaw:0,pitch:0,dist:86,ortho:true},eE:{mode:'orbit',yaw:90,pitch:0,dist:86,ortho:true},eN:{mode:'orbit',yaw:180,pitch:0,dist:86,ortho:true},eW:{mode:'orbit',yaw:270,pitch:0,dist:86,ortho:true},
+  nave:{mode:'walk',pos:[-9.5,Y0+1.7,3.5],yaw:80,pitch:8},altar:{mode:'walk',pos:[6.5,Y0+1.9,-2],yaw:255,pitch:14},up:{mode:'walk',pos:[-2,Y0+1.6,1],yaw:0,pitch:84},
+  trib:{mode:'walk',pos:[-9.6,Y0+6.1,5.5],yaw:72,pitch:-12},l1:{mode:'walk',pos:[-6,5.1,3],yaw:75,pitch:0},l0:{mode:'walk',pos:[-6,1.7,4],yaw:70,pitch:4}
+};
+function setView(k){const v=VIEWS[k],c=S.cam;c.mode=v.mode;c.yaw=v.yaw;c.pitch=v.pitch;
+  if(v.mode=='orbit'){c.dist=v.dist;c.tgt=[-2.5,15.5,1];c.ortho=!!v.ortho;c.fov=50;}else{c.pos=v.pos.slice();c.ortho=false;c.fov=78;}
+  document.body.classList.toggle('walk',c.mode=='walk');$('#c-ortho').classList.toggle('on',c.ortho);$('#c-persp').classList.toggle('on',!c.ortho);
+  $('#c-fov').value=c.fov;$('#c-fov-o').textContent=c.fov+'°';touch();}
+function camBasis(){ // orbit yaw: where the camera stands, 0 = south of the building; walk yaw: where it looks, 0 = north, 90 = east
+  const c=S.cam,y=c.yaw*D2R,p=c.pitch*D2R;let pos,f;
+  if(c.mode=='orbit'){const d=[Math.sin(y)*Math.cos(p),Math.sin(p),Math.cos(y)*Math.cos(p)];const back=c.ortho?300:c.dist;pos=[c.tgt[0]+d[0]*back,c.tgt[1]+d[1]*back,c.tgt[2]+d[2]*back];f=d.map(v=>-v);}
+  else{pos=c.pos;f=[Math.sin(y)*Math.cos(p),Math.sin(p),-Math.cos(y)*Math.cos(p)];}
+  const r=nrmz([-f[2],0,f[0]]),u=cross(r,f);
+  return {pos,f,r,u};
+}
+const keys={};
+addEventListener('keydown',e=>{if(e.target.tagName=='INPUT'||e.target.tagName=='SELECT')return;keys[e.key.toLowerCase()]=1;});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0;});
+document.querySelectorAll('#pad button').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{keys[k]=1;b.setPointerCapture(e.pointerId);};b.onpointerup=b.onpointercancel=()=>{keys[k]=0;};});
+/* Navigation as in Rhinoceros: right-drag orbits a perspective view and pans a parallel one, Shift+right-drag pans,
+   Ctrl+right-drag zooms, the wheel zooms about the cursor. Left-drag and one finger do the same as right-drag. */
+const ptr=new Map();let pinch=0;
+const viewH=()=>{const c=S.cam,tn=Math.tan(c.fov*D2R/2);return c.ortho?c.dist*tn*0.6:c.dist*tn;}; // half-height of the view at the target, in metres
+function pan(dx,dy){const c=S.cam,b=camBasis(),k=2*viewH()/cv.clientHeight;for(let i=0;i<3;i++)c.tgt[i]+=(-b.r[i]*dx+b.u[i]*dy)*k;}
+function zoomAt(f,cx,cy){ // scale the view by f, keeping the point under the cursor in place
+  const c=S.cam,b=camBasis(),r=cv.getBoundingClientRect(),nx=((cx-r.left)/r.width*2-1)*r.width/r.height,ny=1-(cy-r.top)/r.height*2;
+  const h0=viewH();c.dist=Math.max(2,Math.min(400,c.dist*f));const dh=h0-viewH();
+  for(let i=0;i<3;i++)c.tgt[i]+=(b.r[i]*nx+b.u[i]*ny)*dh;
+}
+function frameAll(){const c=S.cam;if(c.mode!='orbit')return;c.tgt=[-2.5,16,0];c.dist=c.ortho?72:20/Math.tan(c.fov*D2R/2)+16;touch();}
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button});pinch=0;});
+cv.addEventListener('pointerup',e=>{ptr.delete(e.pointerId);pinch=0;});cv.addEventListener('pointercancel',e=>ptr.delete(e.pointerId));
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('dblclick',frameAll);
+cv.addEventListener('pointermove',e=>{
+  const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;const c=S.cam;
+  if(ptr.size==2){
+    const [a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y);
+    if(pinch&&c.mode=='orbit'){zoomAt(pinch/d,(a.x+b.x)/2,(a.y+b.y)/2);pan(dx*.5,dy*.5);}
+    pinch=d;touch();return;
+  }
+  if(c.mode=='orbit'){
+    if(e.ctrlKey||e.metaKey)zoomAt(Math.exp(dy*.006),e.clientX,e.clientY);
+    else if(e.shiftKey||p.b==1||c.ortho)pan(dx,dy);
+    else{c.yaw-=dx*.35;c.pitch=Math.max(-89.9,Math.min(89.9,c.pitch+dy*.35));}
+  }else{c.yaw+=dx*.2;c.pitch=Math.max(-89,Math.min(89,c.pitch+dy*.2));}
+  touch();
+});
+cv.addEventListener('wheel',e=>{e.preventDefault();const c=S.cam;if(c.mode=='orbit')zoomAt(Math.exp(e.deltaY*.0012),e.clientX,e.clientY);else{const b=camBasis();for(let i=0;i<3;i++)c.pos[i]-=b.f[i]*e.deltaY*.01;}touch();},{passive:false});
+function walkStep(dt){
+  const c=S.cam;if(c.mode!='walk')return;const b=camBasis(),v=(keys.shift?9:3.2)*dt;let mv=false;
+  const add=(d,s)=>{for(let i=0;i<3;i++)c.pos[i]+=d[i]*s;mv=true;};
+  const fl=nrmz([b.f[0],0,b.f[2]]);
+  if(keys.w||keys.arrowup)add(fl,v);if(keys.s||keys.arrowdown)add(fl,-v);if(keys.d||keys.arrowright)add(b.r,v);if(keys.a||keys.arrowleft)add(b.r,-v);
+  if(keys.e)add([0,1,0],v);if(keys.q)add([0,1,0],-v);if(mv)touch();
+}
+
+/* ---------- UI ---------- */
+{const root=document.documentElement,btn=$('#theme');let saved=null;try{saved=localStorage.getItem('sp-theme');}catch(e){}
+ if(saved)root.dataset.theme=saved;
+ const sync=()=>{btn.textContent=root.dataset.theme=='dark'?'Light':'Dark';drawSunPath();};
+ btn.onclick=()=>{root.dataset.theme=root.dataset.theme=='dark'?'light':'dark';try{localStorage.setItem('sp-theme',root.dataset.theme);}catch(e){}sync();touch();};
+ setTimeout(sync,0);}
+document.querySelectorAll('#dock button[data-t]').forEach(b=>b.onclick=()=>{
+  const was=b.getAttribute('aria-selected')=='true';
+  document.querySelectorAll('#dock button[data-t]').forEach(x=>x.setAttribute('aria-selected',!was&&x==b));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',!was&&t.id=='t-'+b.dataset.t));
+  $('#panel').classList.toggle('on',!was);if(!was&&b.dataset.t=='sun')drawSunPath();});
+// a panel folds back as soon as a choice is made in it; sliders and tick boxes, which are set several at a time, leave it open
+const foldPanel=()=>{document.querySelectorAll('#dock button[data-t]').forEach(x=>x.setAttribute('aria-selected',false));document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));$('#panel').classList.remove('on');};
+$('#panel').addEventListener('click',e=>{if(e.target.closest('button'))setTimeout(foldPanel,140);});
+$('#panel').addEventListener('change',e=>{if(e.target.matches('select'))setTimeout(foldPanel,140);});
+addEventListener('keydown',e=>{if(e.key=='Escape')foldPanel();});
+document.querySelectorAll('#v-ext button,#v-int button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
+$('#c-persp').onclick=()=>{S.cam.ortho=false;$('#c-persp').classList.add('on');$('#c-ortho').classList.remove('on');touch();};
+$('#c-ortho').onclick=()=>{if(S.cam.mode=='walk')setView('se');S.cam.ortho=true;$('#c-ortho').classList.add('on');$('#c-persp').classList.remove('on');touch();};
+$('#c-fit').onclick=frameAll;$('#c-fov').oninput=e=>{S.cam.fov=+e.target.value;$('#c-fov-o').textContent=S.cam.fov+'°';touch();};
+$('#s-date').onchange=e=>{if(e.target.value){S.date=e.target.value;updateSun();}};
+$('#s-day').oninput=e=>{const y=+S.date.slice(0,4);S.date=new Date(Date.UTC(y,0,+e.target.value)).toISOString().slice(0,10);updateSun();};
+$('#s-time').oninput=$('#b-time').oninput=e=>{S.min=+e.target.value;updateSun();};
+document.querySelectorAll('#s-pre button').forEach(b=>b.onclick=()=>{S.date=b.dataset.d;updateSun();});
+document.querySelectorAll('#s-sky button').forEach(b=>b.onclick=()=>{S.sky=+b.dataset.s;document.querySelectorAll('#s-sky button').forEach(x=>x.classList.toggle('on',x==b));updateSun();});
+$('#s-int').oninput=e=>{S.sunI=e.target.value/100;$('#s-int-o').textContent=e.target.value+'%';updateSun();};
+$('#s-rot').oninput=e=>{S.rot=+e.target.value;$('#s-rot-o').textContent=S.rot+'°';updateSun();};
+$('#s-man').onchange=e=>{S.man=e.target.checked;$('#s-az').disabled=$('#s-alt').disabled=!S.man;updateSun();};
+// sun placed by hand from the viewer: start from where the sun is now, then follow the two scales
+const sunHand=(k,v)=>{if(!S.man){S.az=Math.round(sun.az*2)/2;S.alt=Math.round(sun.alt*2)/2;S.man=true;$('#s-man').checked=true;$('#s-az').disabled=$('#s-alt').disabled=false;}
+  S[k]=+v;$('#s-az').value=S.az;$('#s-alt').value=S.alt;$('#s-az-o').textContent=S.az+'°';$('#s-alt-o').textContent=S.alt+'°';updateSun(true);clearTimeout(sunLater);sunLater=setTimeout(()=>updateSun(),300);};
+// the two dials: azimuth as a compass rose seen from above (north up), altitude as the angle above the horizon line
+for(const [id,k] of [['#d-az','az'],['#d-alt','alt']]){const g=$(id),drag=e=>{const r=g.querySelector('circle:nth-of-type(2)').getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+    const v=k=='az'?(Math.atan2(dx,-dy)/D2R+360)%360:Math.max(-5,Math.min(90,Math.atan2(-dy,Math.abs(dx))/D2R));sunHand(k,Math.round(v*2)/2);};
+  g.addEventListener('pointerdown',e=>{g.setPointerCapture(e.pointerId);drag(e);g.onpointermove=drag;});
+  for(const ev of ['pointerup','pointercancel'])g.addEventListener(ev,()=>{g.onpointermove=null;});}
+$('#x-az').oninput=e=>sunHand('az',e.target.value);$('#x-alt').oninput=e=>sunHand('alt',e.target.value);
+$('#x-date').onclick=()=>{S.man=false;$('#s-man').checked=false;$('#s-az').disabled=$('#s-alt').disabled=true;updateSun();touch();};
+$('#s-az').oninput=e=>{S.az=+e.target.value;$('#s-az-o').textContent=S.az+'°';updateSun();};
+$('#s-alt').oninput=e=>{S.alt=+e.target.value;$('#s-alt-o').textContent=S.alt+'°';updateSun();};
+function setPlay(v){S.play=v;$('#p-rev').classList.toggle('on',v<0);$('#p-pause').classList.toggle('on',v==0);$('#p-fwd').classList.toggle('on',v>0);touch();}
+$('#p-rev').onclick=()=>setPlay(-1);$('#p-pause').onclick=()=>setPlay(0);$('#p-fwd').onclick=()=>setPlay(1);
+function buildPlanes(){
+  $('#planes').innerHTML=S.planes.map((p,i)=>`<div class="sec"><label class="one"><input type="checkbox" id="k-on${i}" ${p.on?'checked':''}> ${p.name}</label>
+  <div class="row"><input type="range" id="k-v${i}" aria-label="${p.name}" min="${p.min}" max="${p.max}" step="0.05" value="${p.v}"><output id="k-o${i}">${p.v.toFixed(2)} m</output><button class="b" id="k-f${i}">Flip</button></div>
+  ${i==4?`<div class="row"><label for="k-h">Heading</label><input type="range" id="k-h" min="0" max="360" value="${p.head}"><output id="k-ho">${p.head}°</output></div><div class="row"><label for="k-t">Tilt</label><input type="range" id="k-t" min="-90" max="90" value="${p.tilt}"><output id="k-to">${p.tilt}°</output></div>`:''}</div>`).join('');
+  S.planes.forEach((p,i)=>{
+    $('#k-on'+i).onchange=e=>{p.on=e.target.checked;touch();};
+    $('#k-v'+i).oninput=e=>{p.v=+e.target.value;$('#k-o'+i).textContent=p.v.toFixed(2)+' m';p.on=true;$('#k-on'+i).checked=true;touch();};
+    $('#k-f'+i).onclick=()=>{p.flip=!p.flip;touch();};
+  });
+  $('#k-h').oninput=e=>{S.planes[4].head=+e.target.value;$('#k-ho').textContent=e.target.value+'°';touch();};
+  $('#k-t').oninput=e=>{S.planes[4].tilt=+e.target.value;$('#k-to').textContent=e.target.value+'°';touch();};
+}
+function cutPreset(k){
+  const P=S.planes;P.forEach(p=>{p.on=false;p.flip=false;});S.union=false;
+  const on=(i,v,flip)=>{P[i].on=true;P[i].v=v;P[i].flip=!!flip;};
+  if(k=='long')on(1,0);if(k=='trans')on(0,5,true);if(k=='plan')on(2,Y0+1.6);
+  if(k=='quarter'){on(0,0);on(1,0);S.union=true;}
+  if(k=='i0'){on(2,3.15);}if(k=='i1'){on(2,YB-0.05);on(3,3.15);}if(k=='i2'){on(2,Y0+2.6);on(3,YB);}if(k=='i3'){on(3,Y0+2.6);}
+  $('#k-union').checked=S.union;buildPlanes();
+  if(k=='long')setView('eS');else if(k=='trans')setView('eE');else if(k[0]=='i'||k=='plan'||k=='quarter'){setView('se');S.cam.pitch=k=='quarter'?22:38;}
+  touch();
+}
+buildPlanes();
+document.querySelectorAll('#k-pre button,#k-iso button').forEach(b=>b.onclick=()=>cutPreset(b.dataset.k));
+$('#k-union').onchange=e=>{S.union=e.target.checked;touch();};$('#k-light').onchange=e=>{S.clipLight=e.target.checked;touch();};
+const LAYERS=[[0,'Concrete shell'],[1,'Roof slab and tiles'],[2,'Light cannons'],[3,'Gutters'],[4,'Floor slabs'],[5,'Pilasters, columns, altar pillar'],[6,'Tiers, tribune and benches'],[7,'Altar and platform'],[8,'Base wall and glazing'],[9,'Porch, footbridge and ramps'],[11,'Belfry and east hood']];
+$('#l-lay').innerHTML=LAYERS.map(([b,n])=>`<label><input type="checkbox" id="lay${b}" checked> ${n}</label>`).join('');
+LAYERS.forEach(([b])=>$('#lay'+b).onchange=e=>{S.lay=e.target.checked?S.lay|(1<<b):S.lay&~(1<<b);touch();});
+const OPEN=[[0,'Orion, east wall'],[1,'Roof cannon, round'],[2,'Roof cannon, rectangular'],[3,'West cannon'],[4,'Gutter slots'],[6,'West door'],[7,'Lower glazing']];
+$('#l-open').innerHTML=OPEN.map(([b,n])=>`<label><input type="checkbox" id="op${b}" checked> ${n}</label>`).join('');
+const syncOpen=()=>OPEN.forEach(([b])=>$('#op'+b).checked=!!(S.open>>b&1));
+OPEN.forEach(([b])=>$('#op'+b).onchange=e=>{S.open=e.target.checked?S.open|(1<<b):S.open&~(1<<b);touch();});
+document.querySelectorAll('#l-solo button').forEach(b=>b.onclick=()=>{S.open=+b.dataset.o;syncOpen();touch();});
+document.querySelectorAll('#g-gi button').forEach(b=>b.onclick=()=>{S.gi=b.dataset.g;document.querySelectorAll('#g-gi button').forEach(x=>x.classList.toggle('on',x==b));touch();});
+document.querySelectorAll('#g-mode button').forEach(b=>b.onclick=()=>{S.mode=+b.dataset.m;resize();document.querySelectorAll('#g-mode button').forEach(x=>x.classList.toggle('on',x==b));touch();});
+$('#g-b').oninput=e=>{S.bounces=+e.target.value;$('#g-b-o').textContent=S.bounces;touch();};
+$('#g-q').value=S.q;$('#g-q').onchange=e=>{S.q=+e.target.value;resize();};
+// exposure: automatic metering, or a value held by hand. A dark room is not lifted to mid-grey: the key falls with the light level, as the eye's does.
+const keyFor=m=>{const x=Math.max(0,Math.min(1,(m+8)/6));return .05+.15*x*x*(3-2*x);};
+function syncExp(){for(const id of ['#g-ev','#x-ev'])$(id).value=S.ev;const s=(S.ev>=0?'+':'−')+Math.abs(S.ev).toFixed(1)+' EV';$('#g-ev-o').textContent=s;$('#x-ev-o').textContent=s;
+  $('#g-auto').checked=S.auto;$('#x-auto').classList.toggle('on',S.auto);$('#x-man').classList.toggle('on',!S.auto);$('#x-auto').setAttribute('aria-pressed',S.auto);$('#x-man').setAttribute('aria-pressed',!S.auto);}
+function setAuto(v){S.auto=v;if(v)expForce=performance.now()+1500;syncExp();touch();}
+function setEv(v){S.ev=+v;S.auto=false;S.exp=Math.pow(2,S.ev);syncExp();touch();}
+$('#g-auto').onchange=e=>setAuto(e.target.checked);$('#x-auto').onclick=()=>setAuto(true);$('#x-man').onclick=()=>setAuto(false);
+$('#g-ev').oninput=e=>setEv(e.target.value);$('#x-ev').oninput=e=>setEv(e.target.value);
+$('#x-ev').ondblclick=()=>setEv(0);
+$('#g-suntrace').onchange=e=>{S.sunTrace=e.target.checked;$('#g-warn').style.display='none';touch();};
+for(const [id,un] of [['g-ao','uAO'],['g-wear','uWear']])$('#'+id).oninput=e=>{rayTracingUniforms[un].value=+e.target.value;$('#'+id+'-o').textContent=Math.round(e.target.value*100)+'%';touch();};
+$('#g-den').onchange=e=>{S.den=e.target.checked;};
+const LEG={5:`<div class="bar"></div><div class="tk"><span>1 lx</span><span>10</span><span>100</span><span>1 k</span><span>10 k</span><span>100 k</span></div>`,
+  3:`<span><i class="dot" style="background:#40b86b"></i>dimensions published</span><span><i class="dot" style="background:#eba824"></i>existence and position known; size or curvature estimated</span><span><i class="dot" style="background:#d94d3d"></i>inferred</span>`,
+  2:`<span>One flat colour per material or element.</span>`};
+// false-colour illuminance: a button in the top bar and a scale on the picture. One lux is the bottom of the scale; the top is
+// 3 000 lx (rooms) or 100 000 lx (rooms and open air), on a logarithmic scale.
+let prevView=0,luxD=3.5;
+function luxScale(){const tk=$('#lux-tk'),fmt=v=>v>=1000?(v/1000)+' k':''+v;tk.innerHTML='';
+  for(const v of [1,3,10,30,100,300,1000,3000,10000,30000,100000]){const f=Math.log10(v)/luxD;if(f>1.001)break;const s=document.createElement('span');s.textContent=fmt(v);s.style.bottom=(f*100)+'%';tk.appendChild(s);}
+  // the bar: the same gradient, with the same hairline at each mark
+  const st=[];for(const v of [3,10,30,100,300,1000,3000,10000,30000]){const f=Math.log10(v)/luxD;if(f<.999)st.push(`linear-gradient(#fff,#fff) 0 ${(100-f*100).toFixed(2)}%/100% 1px no-repeat`);}
+  $('#luxbar .g').style.background=st.concat(['linear-gradient(0deg,#30123b,#4662d7,#36aaf9,#1ae4b6,#72fe5e,#c8ef34,#faba39,#f66b19,#ca2a04,#7a0403)']).join(',');
+  screenOutputUniforms.uLuxD.value=luxD;}
+function syncLux(){const on=S.view==5;$('#lux').setAttribute('aria-pressed',on);$('#lux').setAttribute('aria-selected',on);$('#luxbar').classList.toggle('on',on);if(on)luxScale();}
+$('#lux').onclick=()=>{if(S.view!=5){prevView=S.view;$('#g-view').value=5;}else $('#g-view').value=prevView;$('#g-view').dispatchEvent(new Event('change'));};
+$('#lux-r').onclick=()=>{luxD=luxD==3.5?5:3.5;luxScale();touch();};
+$('#g-view').onchange=e=>{S.view=+e.target.value;syncLux();const l=$('#legend');l.innerHTML=LEG[S.view]||'';l.style.display=LEG[S.view]?'flex':'none';touch();};
+$('#g-beam').onchange=e=>{S.beams=e.target.checked;touch();};$('#g-day').onchange=e=>{S.day=e.target.checked;touch();};
+$('#mats').innerHTML=`<tr><th>Material</th><th>Reflectance</th><th>Note</th></tr>`+[
+ ['Shell, self-compacting concrete, 2004–06','0.54, roughness 0.70–0.93','Generated texture at true scale, 1.6 m tile, about 1.5 mm per texel: normal, tone and roughness; 2.70 m lifts, 2.26 m panels, tie holes'],['Shell, 1970s concrete, lower part','0.44','Older, darker pour'],['Floor slabs and tiers','0.36–0.42',''],
+ ['Benches, timber','0.30',''],['Roof tiles','0.46','2.26 m Modulor grid, one tone'],['Painted reveals','yellow, red, green, blue','Colour reaches the nave by reflection'],
+ ['Lower glazing','transmits 0.86–0.90','Thin pane'],['Orion rods, acrylic','transmits 0.88','Ideal light pipe']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+const dot=c=>`<i class="dot" style="background:${c}"></i>`,DG='#40b86b',PG='#eba824',IG='#d94d3d';
+$('#prov').innerHTML=`<tr><th>Element</th><th>From the sources</th><th>Assumed here</th></tr>`+[
+ [PG,'Shell','Square base 25.50 m; top at 33 m; walls 21.5 to 24.5 cm. From the TurboSquid turntable: west face vertical, south face steep, north and east faces leaning in hard, corners rounding into an oval top','Section offsets read by eye: the top oval is about 11.5 × 13 m, set towards the south-west; springing at +7 m'],
+ [PG,'Roof','Slab 36 cm, 10 cm tiles on a 2.26 m grid, low parapet; falls steeply from the north rim to the belfry on the south','67% fall, between the 75% of the technical press and what the views show. Resulting area: '+roofArea.toFixed(0)+' m²'],
+ [PG,'Light cannons','A yellow cylinder on the north-east of the roof, a red box to its west, a green box low on the north end of the west face','Sizes, exact positions and aim'],
+ [PG,'Orion and hood','Holes in the east wall with acrylic rods, under a wide parabolic hood','25 holes at the real star positions, 7–18 cm; hood as a 50 cm rib'],
+ [PG,'Gutter and slots','One gutter round the whole building. Under it, a row of separate small rectangular openings with painted reveals: red and yellow low behind the altar, green and blue by the tribune (seen in photographs of the nave)','Each opening 56 × 16 cm every 1.5 m; exact heights and count'],
+ [PG,'Belfry','Box with a cross at the middle of the low south edge of the roof, over a straight downpipe to the ground','Dimensions'],
+ [PG,'Seating','A low fan of benches towards the north, a tribune on two columns along the west and south walls with the entrance beneath it, the sanctuary along the east wall','Step sizes, continuous bench rows without aisles; no stair to the tribune'],
+ [IG,'Base','Two storeys of concrete walls with glazed bays, pilasters, a round stair tower near the north-east corner','Bay positions; partitions, rooms and the lower stepped hall are not modelled'],
+ [IG,'Porch and footbridge','A box porch on a pier on the west face; the footbridge leaves it southwards along the façade','Dimensions; the curved ramp beyond is not modelled']
+].map(r=>`<tr><td>${dot(r[0])}${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('');
+$('#links').innerHTML=[['honfunk’s model on TurboSquid','https://www.turbosquid.com/es/3d-models/3d-saintpierre-firminy-le-corbusier-2011525'],['THREE.js-RayTracing-Renderer, Erich Loftis (CC0)','https://github.com/erichlof/THREE.js-RayTracing-Renderer'],['Site Le Corbusier, Firminy','https://sitelecorbusier.com/wp-content/uploads/2022/06/fiche-salle-eglise-nef-mobilier.pdf'],['Cahiers Techniques du Bâtiment','https://www.cahiers-techniques-batiment.fr/article/une-coque-beton-biaise-acheve-l-eglise-saint-pierre-de-firminy.29905'],['AFGC bulletin no. 15','https://afgc.asso.fr/app/uploads/2013/05/12-Saint-Pierre-Firminy.pdf'],['Fondation Le Corbusier','https://fondationlecorbusier.fr/en/?p=15884'],['J. Oubrerie, Actas de Arquitectura Religiosa Contemporánea','https://revistas.udc.es/index.php/aarc/article/download/aarc.2007.1.0.5022/g5022_pdf/15901']].map(l=>`<a href="${l[1]}">${l[0]}</a>`).join(' · ');
+
+/* ---------- the building as triangles: drawn by the rasteriser every frame, lit by a sun shadow map and the stored light ---------- */
+function buildMesh(){
+  const P=[],N=[],M=[],L=[],I=[],EP=[],EL=[];
+  const seg=(a,b,l)=>{EP.push(a[0],a[1],a[2],b[0],b[1],b[2]);EL.push(l,l);};
+  const vert=(p,n,m,l)=>{P.push(p[0],p[1],p[2]);N.push(n[0],n[1],n[2]);M.push(m);L.push(l);return P.length/3-1;};
+  function quad(a,b,c,d,m,l,out,e=15){ // flat quad, wound so its normal agrees with the outward hint; e marks which edges are drawn as lines
+    if(e&1)seg(a,b,l);if(e&2)seg(b,c,l);if(e&4)seg(c,d,l);if(e&8)seg(d,a,l);
+    let n=cross(sub(b,a),sub(d,a));const ln=Math.hypot(...n);if(ln<1e-9)return;n=n.map(v=>v/ln);
+    if(out&&dot3(n,out)<0){n=n.map(v=>-v);[b,d]=[d,b];}
+    const i=vert(a,n,m,l);vert(b,n,m,l);vert(c,n,m,l);vert(d,n,m,l);I.push(i,i+1,i+2,i,i+2,i+3);
+  }
+  function tri(a,b,c,m,l,out){let n=nrmz(cross(sub(b,a),sub(c,a)));if(dot3(n,out)<0){n=n.map(v=>-v);[b,c]=[c,b];}const i=vert(a,n,m,l);vert(b,n,m,l);vert(c,n,m,l);I.push(i,i+1,i+2);}
+  function obox(c,h,m,l,ux=[1,0,0],uy=[0,1,0],uz=[0,0,1]){ // oriented box
+    const X=mul(ux,h[0]),Yv=mul(uy,h[1]),Z=mul(uz,h[2]),pt=(a,b,d)=>add(c,add(mul(X,a),add(mul(Yv,b),mul(Z,d))));
+    for(const [ax,s] of [[0,1],[0,-1],[1,1],[1,-1],[2,1],[2,-1]]){
+      const f=(u,v)=>ax==0?pt(s,u,v):ax==1?pt(u,s,v):pt(u,v,s);
+      quad(f(-1,-1),f(1,-1),f(1,1),f(-1,1),m,l,mul([ux,uy,uz][ax],s));}
+  }
+  const box=(x0,x1,y0,y1,z0,z1,m,l)=>obox([(x0+x1)/2,(y0+y1)/2,(z0+z1)/2],[(x1-x0)/2,(y1-y0)/2,(z1-z0)/2],m,l);
+  function sweep(profile,ts,m,l,caps=true){ // closed profile(t) -> list of 3D points, swept over the stations ts
+    let prev=null,pc=null;
+    ts.forEach((t,k)=>{const pr=profile(t),c=mul(pr.reduce(add),1/pr.length);
+      if(prev){ // outward side of each profile edge from the polygon's own orientation, so concave profiles such as stairs wind correctly
+        let np=[0,0,0];for(let i=0;i<pr.length;i++){const a=pr[i],b=pr[(i+1)%pr.length];np[0]+=(a[1]-b[1])*(a[2]+b[2]);np[1]+=(a[2]-b[2])*(a[0]+b[0]);np[2]+=(a[0]-b[0])*(a[1]+b[1]);}
+        for(let i=0;i<pr.length;i++){const j=(i+1)%pr.length;quad(prev[i],prev[j],pr[j],pr[i],m,l,cross(sub(pr[j],pr[i]),np),8);}}
+      if(caps&&(k==0||k==ts.length-1)){const dir=k==0?sub(c,profile(ts[1]).reduce(add).map(v=>v/pr.length)):sub(c,pc);for(let i=1;i<pr.length-1;i++)tri(pr[0],pr[i],pr[i+1],m,l,dir);for(let i=0;i<pr.length;i++)seg(pr[i],pr[(i+1)%pr.length],l);}
+      prev=pr;pc=c;});
+  }
+  const lin=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);
+  function tube(c,ax,u,v,loop,h0,h1,wall,m,l){ // loop: [pu,pv] outline of the bore; wall thickness outwards
+    const pt=(q,h,o)=>{const ln=Math.hypot(q[0],q[1]),s=1+o/ln;return add(c,add(mul(u,q[0]*s),add(mul(v,q[1]*s),mul(ax,h))));};
+    for(let i=0;i<loop.length;i++){const a=loop[i],b=loop[(i+1)%loop.length],mid=add(mul(u,(a[0]+b[0])/2),mul(v,(a[1]+b[1])/2));
+      const ee=loop.length==4?15:5;
+      quad(pt(a,h0,0),pt(b,h0,0),pt(b,h1,0),pt(a,h1,0),m,l,mul(mid,-1),ee);
+      quad(pt(a,h0,wall),pt(b,h0,wall),pt(b,h1,wall),pt(a,h1,wall),m,l,mid,ee);
+      quad(pt(a,h1,0),pt(b,h1,0),pt(b,h1,wall),pt(a,h1,wall),m,l,ax,0);
+      quad(pt(a,h0,0),pt(b,h0,0),pt(b,h0,wall),pt(a,h0,wall),m,l,mul(ax,-1),0);}
+  }
+  const circ=(r,n)=>Array.from({length:n},(_,i)=>[r*Math.cos(i/n*2*Math.PI),r*Math.sin(i/n*2*Math.PI)]);
+  function cyl(cx,cz,r,y0,y1,m,l){const lp=circ(r,20);for(let i=0;i<20;i++){const a=lp[i],b=lp[(i+1)%20];quad([cx+a[0],y0,cz+a[1]],[cx+b[0],y0,cz+b[1]],[cx+b[0],y1,cz+b[1]],[cx+a[0],y1,cz+a[1]],m,l,[a[0]+b[0],0,a[1]+b[1]],5);}}
+
+  // 1. shell: outer and inner faces as smooth grids; openings are cut per fragment in the shader
+  {const NF=30,NC=12,RING=4*(NF+NC),ys=lin(Y0-.3,33.7,109),out=[],inn=[]; // the skins start inside the floor slab, so no hairline can open where wall meets floor
+   for(const y of ys){const t=Math.min((y-Y0)/HS,1),R=RT*(1-(1-t)*(1-t)),hx=A+(THX-A)*t,hz=A+(THZ-A)*t,cx=TCX*t,cz=TCZ*t,ro=[],ri=[];
+     const put=(x,z,gx,gz)=>{const dR=2*RT*(1-t),fy=(-gx*TCX-gz*TCZ-(THX-A-dR)*Math.abs(gx)-(THZ-A-dR)*Math.abs(gz)-dR)/HS,n=nrmz([gx,fy,gz]),th=.237+(gx>0?.008:.022)*gx;ro.push([[x,y,z],n]);ri.push([[x-n[0]*th,y-n[1]*th,z-n[2]*th],n.map(v=>-v)]);};
+     const side=[[1,0],[0,1],[-1,0],[0,-1]];
+     for(let k=0;k<4;k++){const [nx,nz]=side[k],tx=-nz,tz=nx,H=Math.abs(nx)*hx+Math.abs(nz)*hz,Lh=Math.abs(tx)*(hx-R)+Math.abs(tz)*(hz-R);
+       for(let i=0;i<=NF;i++){const u=-Lh+2*Lh*i/NF;put(cx+nx*H+tx*u,cz+nz*H+tz*u,nx,nz);}
+       const ccx=cx+nx*(H-R)+tx*Lh,ccz=cz+nz*(H-R)+tz*Lh;
+       for(let j=1;j<NC;j++){const al=j/NC*Math.PI/2,gx=nx*Math.cos(al)+tx*Math.sin(al),gz=nz*Math.cos(al)+tz*Math.sin(al);put(ccx+gx*R,ccz+gz*R,gx,gz);}}
+     out.push(ro);inn.push(ri);}
+   for(const g of [out,inn]){const base=P.length/3;for(const r of g)for(const [p,n] of r)vert(p,n,1,0);
+     const p00=g[0][0][0],p01=g[0][1][0],p10=g[1][0][0],gn=cross(sub(p01,p00),sub(p10,p00)),flip=dot3(gn,g[0][0][1])<0;
+     for(let i=0;i<ys.length-1;i++)for(let j=0;j<RING;j++){const a=base+i*RING+j,b=base+i*RING+(j+1)%RING,c=base+(i+1)*RING+(j+1)%RING,d=base+(i+1)*RING+j;flip?I.push(a,c,b,a,d,c):I.push(a,b,c,a,c,d);}}
+   for(const g of [out,inn])for(let j=0;j<RING;j++)seg(g[0][j][0],g[0][(j+1)%RING][0],0);
+  }
+  // 2. roof: tiles on top, slab soffit below, parapet cap; cannon holes are cut in the shader
+  {const cx=-6.5,cz=1.5,n=120,ptAt=(ps,pd,f)=>{const c=Math.cos(ps),s=Math.sin(ps),g=r=>{const x=cx+r*c,z=cz+r*s;return [x,roofY(z)+pd/NRV[1],z];};const r=solve(r=>f(shellD(...g(r))),0.01,30);return g(r);};
+   const inner=q=>-(q.d+q.th),outer=q=>-q.d;
+   for(const [pd,m,up] of [[.5,3,1],[-.36,2,-1]]){const c=[cx,roofY(cz)+pd/NRV[1],cz];for(let i=0;i<n;i++){const a=ptAt(i/n*2*Math.PI,pd,inner),b=ptAt((i+1)/n*2*Math.PI,pd,inner);tri(c,a,b,m,1,mul(NRV,up));}}
+   for(let i=0;i<n;i++){const p0=i/n*2*Math.PI,p1=(i+1)/n*2*Math.PI;quad(ptAt(p0,.55,outer),ptAt(p1,.55,outer),ptAt(p1,.55,inner),ptAt(p0,.55,inner),1,0,NRV,5);}
+  }
+  // 3. light cannons
+  tube(C1,A1,U1,V1,circ(.8,28),-1.4,2.4,.12,9,2);
+  tube(C2,A2,U2,V2,[[-.75,-.85],[.75,-.85],[.75,.85],[-.75,.85]],-1.4,2.4,.12,9,2);
+  tube(C3,A3,U3,V3,[[-.7,-.7],[.7,-.7],[.7,.7],[-.7,.7]],-2.3,.3,.14,9,2);
+  // 4. the gutter, one continuous run that climbs round the building and breaks at the downpipe; painted slot reveals on the flat of each face
+  sweep(p=>{const y=ysAt(p);return [[0,y-.5],[.43,y-.5],[.43,y+.3],[.33,y+.3],[.33,y-.36],[0,y-.36]].map(([d,yy])=>atD(p,yy,d));},lin(.03,2*Math.PI-.03,200),8,3);
+  for(let f=0;f<4;f++){const c0=f*Math.PI/2;
+    for(const run of (f==0?[lin(.04,.55,18),lin(2*Math.PI-.55,2*Math.PI-.04,18)]:[lin(c0-.55,c0+.55,36)]))for(let i=0;i<run.length-1;i++)for(const [dy,up] of [[.08,-1],[-.08,1]]){const a=run[i],b=run[i+1];
+      quad(atD(a,ysAt(a)+dy,0),atD(b,ysAt(b)+dy,0),atS(b,ysAt(b)+dy,0),atS(a,ysAt(a)+dy,0),19,0,[0,up,0],5);}
+  }
+  // 5. seating: low fan against the north wall, tribune along the west and south walls, benches, parapet, columns
+  for(const [p0,p1,nS,tb,hT,lo] of [[2.75,4.45,6,.18,Y0+1.2,true],[4.45,6.05,5,.3,Y0+4.1,false]]){const ts=lin(p0,p1,110);
+    sweep(p=>{const o=[];for(let k=0;k<nS;k++)o.push([k*TA,hT-tb*k],[(k+1)*TA,hT-tb*k]);if(lo)o.push([nS*TA,Y0],[0,Y0]);else o.push([nS*TA,hT-tb*nS-.45],[0,hT-.45]);return o.map(([s,y])=>atS(p,y,s));},ts,6,6);
+    for(let k=0;k<nS;k++){const y=hT-tb*k;
+      sweep(p=>[[k*TA+.27,y+.42],[k*TA+.65,y+.42],[k*TA+.65,y+.48],[k*TA+.27,y+.48]].map(([s,yy])=>atS(p,yy,s)),ts,18,6);
+      for(let q=p0+.09;q<p1-.03;q+=.18){const pp=atS(q,y,k*TA+.46),dq=.04/Math.hypot(pp[0],pp[2]);
+        sweep(p=>[[k*TA+.36,y],[k*TA+.56,y],[k*TA+.56,y+.42],[k*TA+.36,y+.42]].map(([s,yy])=>atS(p,yy,s)),[q-dq,q+dq],18,6);}}
+    if(!lo){const y=hT-tb*(nS-1);sweep(p=>[[nS*TA-.1,y],[nS*TA,y],[nS*TA,y+.9],[nS*TA-.1,y+.9]].map(([s,yy])=>atS(p,yy,s)),ts,6,6);}
+  }
+  for(const [x,z,h] of [[-8.3,-.4,4.1-.3*4.6-.45],[-3.5,10,3.2]])cyl(x,z,.22,Y0,Y0+h,5,5); // each column runs up into the tribune above it
+  // 6. sanctuary along the east wall, pillar, base slabs, pilasters, base walls, stair tower, ramps
+  box(5.8,12.2,Y0,Y0+.2,-7.5,6.5,7,7);box(7.85,8.95,Y0+1.2,Y0+1.4,-5.3,-2.7,7,7);box(8.25,8.95,Y0+.1,Y0+1.3,4,5,7,7);box(8.1,8.7,0,Y0+1.2,-4.3,-3.7,5,5);
+  const slab=(y0,y1,h,hole,m)=>{const [a,b,c,d]=hole;box(-h,a,y0,y1,-h,h,m,4);box(b,h,y0,y1,-h,h,m,4);box(a,b,y0,y1,-h,c,m,4);box(a,b,y0,y1,d,h,m,4);};
+  slab(Y0-.45,Y0,A+.25,[-7.5,1,7.6,9.4],4);slab(3.2,3.4,G,[-1.5,7.5,-9.4,-7.6],4);box(-A-.6,A+.6,-.3,0,-A-.6,A+.6,16,4);
+  for(const u of [-6.375,0,6.375])for(const s of [-1,1]){box(s*(A-.6)-.5,s*(A-.6)+.5,0,YB,u-.25,u+.25,5,5);box(u-.25,u+.25,0,YB,s*(A-.6)-.5,s*(A-.6)+.5,5,5);}
+  for(const [k,l] of Object.entries(WALLS))for(const [a,b] of l){const g=(k=='S'||k=='E')?G:-G;if(k=='S'||k=='N')box(a,b,0,YB,g-.12,g+.12,14,8);else box(g-.12,g+.12,0,YB,a,b,14,8);}
+  cyl(10.2,-12.5,1.5,0,Y0+.5,14,8);box(-4.52,-4.08,0,Y0,A-.55,A-.15,14,8);
+  {const r=(x0,y0,x1,y1,z)=>{const d=nrmz([x1-x0,y1-y0,0]),n=[-d[1],d[0],0],len=Math.hypot(x1-x0,y1-y0);obox(add([(x0+x1)/2,(y0+y1)/2,z],mul(n,-.1)),[len/2,.1,.8],15,9,d,n,[0,0,1]);};r(-7,0,7,3.4,-8.5);r(7,3.4,-7,Y0,8.5);}
+  // 7. west porch on its pier, the footbridge running south along the west face, door lining
+  {const x0=-A-5,x1=-A,z0=-1,z1=6;box(x0,x1,Y0-.3,Y0,z0,z1,12,9);box(x0,x1,Y0+3.2,Y0+3.6,z0,z1,12,9);box(x0,x0+.2,Y0,Y0+3.2,z0,z1,12,9);box(x0,x1,Y0,Y0+3.2,z0,z0+.3,12,9);
+   box(x0,-A-3.6,Y0,Y0+3.2,z1-.3,z1,12,9);box(-A-1.4,x1,Y0,Y0+3.2,z1-.3,z1,12,9);box(-A-3.6,-A-1.4,Y0+2.6,Y0+3.2,z1-.3,z1,12,9);
+   box(-A-2.72,-A-2.28,0,Y0-.3,.3,4.7,12,9);}
+  {const d=nrmz([0,-.045,1]),n=nrmz([0,1,.045]),mid=[-A-2.5,Y0-.36,14];obox(add(mid,mul(n,-.15)),[1.2,.15,8],12,9,[1,0,0],n,d);for(const s of [-1,1])obox(add(add(mid,mul(n,.45)),[s*1.14,0,0]),[.06,.5,8],12,9,[1,0,0],n,d);}
+  {const x0=-A-.02,x1=-A+.3;quad([x0,Y0,1.3],[x1,Y0,1.3],[x1,Y0+2.8,1.3],[x0,Y0+2.8,1.3],12,0,[0,0,1]);quad([x0,Y0,5.7],[x1,Y0,5.7],[x1,Y0+2.8,5.7],[x0,Y0+2.8,5.7],12,0,[0,0,-1]);quad([x0,Y0+2.8,1.3],[x1,Y0+2.8,1.3],[x1,Y0+2.8,5.7],[x0,Y0+2.8,5.7],12,0,[0,-1,0]);}
+  // 8. belfry and cross at the low south edge of the roof, downpipe, and the east hood
+  box(-5.15,-3.45,21.4,24.8,8.45,10.15,13,11);box(-5.15,-3.45,26.4,27,8.45,10.15,13,11);box(-5.15,-4.85,24.8,26.4,8.45,10.15,13,11);box(-3.75,-3.45,24.8,26.4,8.45,10.15,13,11);
+  box(-4.35,-4.25,27,29,9.25,9.35,13,11);box(-4.75,-3.85,28.35,28.45,9.25,9.35,13,11);
+  {const zAt=(x,y,d)=>solve(z=>shellD(x,y,z).d-d,2,30);sweep(y=>[[-4.52,-.05],[-4.08,-.05],[-4.08,.35],[-4.52,.35]].map(([x,d])=>[x,y,zAt(x,y,d)]),lin(Y0,21.6,30),13,11);}
+  {const xAt=(y,z,d)=>solve(x=>shellD(x,y,z).d-d,0.01,30),Pd=y=>.3+1.9*Math.max(0,Math.min(1,(y-10.5)/11));
+   sweep(z=>{const zz=z-.3,va=21.5-11*zz*zz/64,sl=22*Math.abs(zz)/64,hh=.25*Math.hypot(1,sl),y0=Math.max(va-hh,10.4),y1=va+hh;return [[y0,-.2],[y0,Pd(y0)],[y1,Pd(y1)],[y1,-.2]].map(([y,d])=>[xAt(y,z,d),y,z]);},lin(-7.75,8.35,80),17,11);}
+  // 9. Orion: bore lining through the wall and the two ends of each acrylic rod
+  for(let i=0;i<NS;i++){const c=[starP[i*3],starP[i*3+1],starP[i*3+2]],a=[starA[i*3],starA[i*3+1],starA[i*3+2]],u=nrmz(cross(a,[0,1,0])),v=cross(a,u),r=starR[i],lp=circ(r,12);
+    for(let k=0;k<12;k++){const p=lp[k],q=lp[(k+1)%12],e=(w,h)=>add(c,add(mul(u,w[0]),add(mul(v,w[1]),mul(a,h))));quad(e(p,-.2),e(q,-.2),e(q,.2),e(p,.2),19,0,mul(add(mul(u,p[0]+q[0]),mul(v,p[1]+q[1])),-1),0);seg(e(p,-.12),e(q,-.12),0);seg(e(p,.12),e(q,.12),0);
+      for(const [h,s] of [[-.118,-1],[.118,1]])tri(add(c,mul(a,h)),e(p,h),e(q,h),10,0,mul(a,s));}}
+  // Arris wear needs, at every pixel, the distance to the nearest sharp convex edge. Find those edges (two faces meeting at
+  // more than about 28 degrees, bending outwards), then give each triangle corner its height above each such edge of its own
+  // triangle; interpolated across the face that is the distance to the edge. Other edges carry a large constant.
+  const nt=I.length/3,nv0=P.length/3,vid=new Int32Array(nv0),ids=new Map();
+  for(let v=0;v<nv0;v++){const k=Math.round(P[v*3]*400)+'_'+Math.round(P[v*3+1]*400)+'_'+Math.round(P[v*3+2]*400);let id=ids.get(k);if(id===undefined){id=ids.size;ids.set(k,id);}vid[v]=id;}
+  const NU=ids.size,em=new Map(),tn=new Float32Array(nt*3),tc=new Float32Array(nt*3);
+  for(let t=0;t<nt;t++){for(let k=0;k<3;k++){const v=I[t*3+k];for(let c=0;c<3;c++){tn[t*3+c]+=N[v*3+c];tc[t*3+c]+=P[v*3+c]/3;}}
+    const l=Math.hypot(tn[t*3],tn[t*3+1],tn[t*3+2])||1;tn[t*3]/=l;tn[t*3+1]/=l;tn[t*3+2]/=l;}
+  const ekey=(t,j)=>{const a=vid[I[t*3+(j+1)%3]],b=vid[I[t*3+(j+2)%3]];return a<b?a*NU+b:b*NU+a;}; // edge opposite corner j
+  for(let t=0;t<nt;t++)for(let j=0;j<3;j++){const k=ekey(t,j),o=em.get(k);
+    if(o===undefined)em.set(k,t);else if(o>=0){const dn=tn[t*3]*tn[o*3]+tn[t*3+1]*tn[o*3+1]+tn[t*3+2]*tn[o*3+2];
+      const dc=tn[o*3]*(tc[t*3]-tc[o*3])+tn[o*3+1]*(tc[t*3+1]-tc[o*3+1])+tn[o*3+2]*(tc[t*3+2]-tc[o*3+2]);
+      em.set(k,dn<.88&&dc<-1e-4?-2:-1);}else em.set(k,-1);}
+  const P2=new Float32Array(nt*9),N2=new Float32Array(nt*9),M2=new Float32Array(nt*3),L2=new Float32Array(nt*3),E2=new Float32Array(nt*9);
+  for(let t=0;t<nt;t++){const v=[I[t*3],I[t*3+1],I[t*3+2]],q=v.map(i=>[P[i*3],P[i*3+1],P[i*3+2]]);
+    const ar=Math.hypot(...cross(sub(q[1],q[0]),sub(q[2],q[0])));
+    for(let k=0;k<3;k++){const o=t*9+k*3,i=v[k];P2.set(q[k],o);N2[o]=N[i*3];N2[o+1]=N[i*3+1];N2[o+2]=N[i*3+2];M2[t*3+k]=M[i];L2[t*3+k]=L[i];}
+    for(let j=0;j<3;j++){const sharp=em.get(ekey(t,j))==-2,h=ar/(Math.hypot(...sub(q[(j+1)%3],q[(j+2)%3]))||1);
+      for(let k=0;k<3;k++)E2[t*9+k*3+j]=sharp?(k==j?h:0):1e3;}}
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(P2,3));g.setAttribute('normal',new THREE.BufferAttribute(N2,3));
+  g.setAttribute('aMat',new THREE.BufferAttribute(M2,1));g.setAttribute('aLay',new THREE.BufferAttribute(L2,1));g.setAttribute('aEdge',new THREE.BufferAttribute(E2,3));
+  const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(EP,3));lg.setAttribute('aLay',new THREE.Float32BufferAttribute(EL,1));
+  return {g,lg,src:{P:new Float32Array(P),I:new Uint32Array(I),L:new Float32Array(L)}};
+}
+function concreteTexture(N){
+  const H=new Float32Array(N*N),T=new Float32Array(N*N);let sd=12345;const rnd=()=>{sd=(sd*1664525+1013904223)>>>0;return sd/4294967296;};
+  const layer=(f,amp,out)=>{const g=new Float32Array(f*f);for(let i=0;i<g.length;i++)g[i]=rnd();
+    for(let y=0;y<N;y++){const fy=y/N*f,y0=Math.floor(fy),ty=fy-y0,sy=ty*ty*(3-2*ty),r0=(y0%f)*f,r1=((y0+1)%f)*f;
+      for(let x=0;x<N;x++){const fx=x/N*f,x0=Math.floor(fx),tx=fx-x0,sx=tx*tx*(3-2*tx),a=x0%f,b=(x0+1)%f;
+        out[y*N+x]+=amp*((g[r0+a]*(1-sx)+g[r0+b]*sx)*(1-sy)+(g[r1+a]*(1-sx)+g[r1+b]*sx)*sy);}}};
+  [[30,.30],[62,.26],[126,.22],[254,.16]].forEach(([f,a])=>layer(f,a,H));   // only features under 5 cm live in the tile, so its 1.6 m period cannot be read
+  [[22,.36],[50,.34],[110,.30]].forEach(([f,a])=>layer(f,a,T));
+  for(let i=0;i<N*N;i++){const r=rnd()-.5;H[i]+=r*.05;T[i]+=r*.05;}                             // sand grain
+  for(let k=0;k<3400;k++){const cx=rnd()*N,cy=rnd()*N,r=.7+Math.pow(rnd(),4)*2.6,dp=.25+rnd()*.5;   // bug-holes, mostly 1–3 mm, a few up to 1 cm
+    for(let y=Math.floor(cy-r-1);y<=cy+r+1;y++)for(let x=Math.floor(cx-r-1);x<=cx+r+1;x++){const d=Math.hypot(x-cx,y-cy)/r;if(d<1){const i=((y%N+N)%N)*N+(x%N+N)%N,w=1-d*d;H[i]-=dp*w;T[i]-=.3*w;}}}
+  const px=new Uint8Array(N*N*4),cl=v=>Math.max(0,Math.min(255,Math.round(v*255)));
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,xl=y*N+(x+N-1)%N,xr=y*N+(x+1)%N,yu=((y+N-1)%N)*N+x,yd=((y+1)%N)*N+x;
+    px[i*4]=cl(.5-(H[xr]-H[xl])*2.6);px[i*4+1]=cl(.5-(H[yd]-H[yu])*2.6);px[i*4+2]=cl(T[i]);px[i*4+3]=cl(H[i]);}
+  const tx=new THREE.DataTexture(px,N,N,THREE.RGBAFormat);tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.generateMipmaps=true;tx.minFilter=THREE.LinearMipmapLinearFilter;tx.magFilter=THREE.LinearFilter;tx.needsUpdate=true;return tx;
+}
+const VS_MESH=`precision highp float;precision highp int;
+attribute float aMat,aLay;attribute vec3 aEdge;out vec3 vP;out vec3 vN;out vec3 vE;flat out int vM;flat out int vL;
+void main(){vE=aEdge;vP=position;vN=normal;vM=int(aMat+.5);vL=int(aLay+.5);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
+
+/* fragment shader for the mesh: the same materials, clip planes and stored light as the ray-traced scene, without marching */
+const FS_MESH=`
+precision highp float;precision highp int;precision highp sampler2D;precision highp sampler3D;
+#define PI 3.14159265358979323
+#define NSTAR ${NS}
+uniform sampler3D uCache;uniform vec3 uGMin,uGDim;uniform float uVox,uCacheOK,uTapR,uVplK,uRadK,uRadH;uniform sampler3D uRad;uniform vec3 uRadDim;uniform vec3 uCacheK;uniform vec3 uVplP[40],uVplN[40],uVplF[40],uVplAmb[3];uniform sampler3D uCache2;uniform float uCache2K,uTapR2;
+uniform vec3 uSun,uSunE;uniform float uSkyT,uSkyI,uExp;uniform vec3 uBg;
+uniform int uView,uLay,uOpen,uClipN,uClipU,uClipLight;uniform vec4 uClip[5];uniform bool uUseOrthographicCamera;uniform float uLuxD;
+uniform vec3 uStarP[${NS}],uStarA[${NS}];uniform float uStarR[${NS}];
+uniform vec3 uC1,uC2,uC3,uA1,uU1,uV1,uA2,uU2,uV2,uA3,uU3,uV3;
+${GL_CONST}
+float gTh;vec3 gSun,gSunE;
+bool OP(int b){return ((uOpen>>b)&1)==1;}
+${GL_SHELL}
+bool gLobe=true;
+float clipD(vec3 p){
+  if(uClipN==0)return -1e9;
+  float c=uClipU==1?1e9:-1e9;
+  for(int i=0;i<uClipN;i++){float v=dot(uClip[i].xyz,p)-uClip[i].w;c=uClipU==1?min(c,v):max(c,v);}
+  return c;
+}
+vec3 sky(vec3 rd){
+  float mu=max(rd.y,0.);
+  vec3 cl=mix(vec3(.95,1.05,1.2),vec3(.28,.5,1.15),pow(mu,.45));
+  float cs=max(dot(rd,gSun),0.);
+  cl+=vec3(1.,.85,.6)*(.5*pow(cs,12.)+(gLobe?2.5*pow(cs,300.):0.))*step(0.,gSun.y);
+  vec3 ov=vec3(.75,.77,.8)*(1.+2.*mu)/3.*1.6;
+  vec3 c=mix(cl,ov,min(uSkyT,1.))*uSkyI;
+  if(uSkyT>1.5)c=(.55+.55*cos(6.2831853*(vec3(0.,.33,.67)+atan(rd.z,rd.x)/6.2831853+rd.y*.35)))*1.3*uSkyI;
+  if(rd.y<0.)c=mix(c,(uSkyT>1.5?c*.35:vec3(.16,.16,.15)*uSkyI),smoothstep(0.,-.05,rd.y));
+  return c;
+}
+vec3 rodL(vec3 a,float cosA){
+  vec3 L=sky(normalize(a+vec3(0.,.4,0.)))*.5;
+  float cs=dot(gSun,a);
+  if(cs>.03){float as=acos(cs),al=acos(clamp(cosA,0.,1.));const float rho=.035;
+    L+=gSunE*max(0.,1.-abs(al-as)/rho)/(6.2832*max(sin(as),rho)*rho);}
+  return L*.88;
+}
+float hash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vnoise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+  return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+const vec3 YEL=vec3(.85,.62,.06),RED=vec3(.72,.09,.07),BLU=vec3(.09,.22,.68),GRN=vec3(.12,.46,.22);
+vec3 albedo(int m,vec3 p){
+  if(uView==1)return vec3(.62);
+  vec3 c=vec3(.44,.43,.41);
+  float mott=.92+.16*vnoise(p*1.7)*vnoise(p*7.+3.);
+  // painted reveals of the cannons
+  if(m==1||m==2||m==3||m==9){
+    vec3 q=p-uC1;float hq=dot(q,uA1);if(length(q-hq*uA1)<.82&&abs(hq)<3.)return YEL;
+    q=p-uC2;if(max(abs(dot(q,uU2))-.75,abs(dot(q,uV2))-.85)<.015&&abs(dot(q,uA2))<3.)return RED;
+    q=p-uC3;if(max(abs(dot(q,uU3))-.7,abs(dot(q,uV3))-.7)<.015&&abs(dot(q,uA3))<2.6)return GRN;
+  }
+  if(m==1||m==8){
+    float dO=shellOuter(p);vec2 ap=abs(p.xz);
+    float phi=atan(p.x,p.z);if(phi<0.)phi+=6.2831853;
+    float ys=Y0+1.5+4.2*spiralS(phi);
+    vec3 pc=ap.x>ap.y?(p.x>0.?(abs(p.z)<5.?RED:YEL):GRN):(p.z>0.?BLU:YEL);
+    if(m==8){if(dO<.345&&p.y>ys-.36)return pc;}
+    else{
+      if(abs(p.y-ys)<.088&&dO<-.004&&dO>-gTh+.004)return pc;
+      if(p.y<9.3)c=vec3(.40,.385,.36);
+      float u=ap.x>ap.y?p.z:p.x,fy=(p.y-Y0)/2.7,fu=u/2.26;
+      float jy=abs(fract(fy+.5)-.5)*2.7,ju=abs(fract(fu+.5)-.5)*2.26;
+      c*=.93+.14*hash(vec3(floor(fu),floor(fy),ap.x>ap.y?1.:2.));
+      c*=1.-.22*(1.-smoothstep(.012,.04,jy));
+      c*=1.-.13*(1.-smoothstep(.008,.03,ju));
+      c*=.95+.1*vnoise(vec3(p.x*3.,p.y*.3,p.z*3.));
+      vec2 th2=vec2(abs(fract(fu*2.+.5)-.5)*1.13,abs(fract(fy*2.+.5)-.5)*1.35);
+      c*=1.-.35*(1.-smoothstep(.02,.035,length(th2)));
+    }
+  }
+  if(m==3){float sx=p.z/.8308;c=vec3(.47,.46,.44)*(.95+.1*hash(vec3(floor(p.x/2.26),floor(sx/2.26),3.)));vec2 jt=abs(fract(vec2(p.x,sx)/2.26+.5)-.5)*2.26;c*=1.-.4*(1.-smoothstep(.012,.035,min(jt.x,jt.y)));}
+  if(m==2||m==9||m==13||m==17){c*=.88+.24*vnoise(p*2.2);}
+  if(m==18)return vec3(.36,.23,.13)*(.8+.4*vnoise(vec3(p.x*9.,p.y*40.,p.z*9.)));
+  if(m==4||m==15||m==16)c=vec3(.36,.355,.345);
+  if(m==5||m==14)c=vec3(.40,.39,.37);
+  if(m==6)c=vec3(.42,.41,.39);
+  if(m==7)c=vec3(.50,.49,.47);
+  if(m==11)return vec3(.12,.16,.08)*(.8+.4*vnoise(p*.4));
+  if(m==12||m==13||m==17)c=vec3(.45,.44,.42);
+  return c*mott;
+}
+vec3 matCol(int m){
+  if(m==1)return vec3(.62,.62,.6);if(m==2)return vec3(.45,.5,.6);if(m==3)return vec3(.25,.3,.42);
+  if(m==4||m==16)return vec3(.55,.45,.35);if(m==5)return vec3(.85,.3,.25);if(m==6)return vec3(.75,.6,.3);if(m==18)return vec3(.55,.33,.16);
+  if(m==7)return vec3(.9,.85,.6);if(m==8)return vec3(.3,.65,.45);if(m==9)return vec3(.95,.75,.15);
+  if(m==10)return vec3(.4,.9,.95);if(m==11)return vec3(.2,.28,.16);if(m==12||m==15)return vec3(.6,.4,.6);
+  if(m==13||m==17)return vec3(.5,.5,.8);if(m==14)return vec3(.5,.42,.4);if(m==20)return vec3(.5,.8,.9);return vec3(.5);
+}
+vec3 provCol(int m){
+  const vec3 D=vec3(.25,.72,.42),P=vec3(.92,.66,.14),I=vec3(.85,.3,.24);
+  if(m==2||m==3)return D;
+  if(m==1||m==5||m==7||m==8||m==9||m==10||m==13||m==17||m==20)return P;
+  return I;
+}
+bool inside(vec3 p){
+  if(p.y>Y0){float dO=shellOuter(p);return dO<-gTh&&dot(p-P0,NR)<0.;}
+  return max(abs(p.x),abs(p.z))<G&&p.y>0.;
+}
+const vec3 LUM=vec3(.2126,.7152,.0722);
+bool gIndoor=false,gNoDir=false;
+vec3 cacheEs(highp sampler3D SC,vec3 p,vec3 n,float tapr){
+  // seven taps spread over the surface around the point, so neighbouring probes share their samples
+  vec3 t1=normalize(abs(n.y)<.9?cross(n,vec3(0.,1.,0.)):cross(n,vec3(1.,0.,0.))),t2=cross(n,t1);
+  // a wall that leans in over the floor has a normal that points down: keep the lookup above the floor it stands on,
+  // or it would read the outdoor probes under the edge of the slab
+  bool fl=p.y>Y0-.02;vec3 q0=p+n*.22;if(fl)q0.y=max(q0.y,Y0+.03);
+  // next to a leaning or curved wall the offset point can land inside the wall itself, and the lookup would then take the
+  // outdoor store: a white hairline where floor or tribune meets the shell. Push such a point back into the room.
+  if(q0.y>Y0){float d0=shellOuter(q0)+gTh;
+    if(d0>-.1){float dp=shellOuter(p)+gTh;
+      if(dp<.03){const vec2 e=vec2(.04,0.);vec3 gr=normalize(vec3(shellOuter(q0+e.xyy)-shellOuter(q0-e.xyy),shellOuter(q0+e.yxy)-shellOuter(q0-e.yxy),shellOuter(q0+e.yyx)-shellOuter(q0-e.yyx)));q0-=gr*(d0+.14);}}}
+  vec4 a=vec4(0.);vec3 b=vec3(0.);float zo=inside(q0)?0.:.5;gIndoor=zo<.25; // rooms and outdoors are kept in separate stores
+  // the files solved ahead of time are already smooth: one filtered read is enough; the live trace still gets seven
+  if(tapr<=0.){vec3 g=clamp((q0-uGMin)/uVox,vec3(.5),uGDim-.5);vec3 uv=vec3(g.x/uGDim.x,g.y/uGDim.y,g.z/(4.*uGDim.z)+zo);a=texture(SC,uv);b=texture(SC,uv+vec3(0.,0.,.25)).rgb;}
+  if(tapr>0.)for(int i=0;i<7;i++){
+    float an=float(i)*1.0472;vec3 q=q0+(i==0?vec3(0.):(t1*cos(an)+t2*sin(an))*tapr);if(fl)q.y=max(q.y,Y0+.03);
+    vec3 g=clamp((q-uGMin)/uVox,vec3(.5),uGDim-.5);
+    vec3 uv=vec3(g.x/uGDim.x,g.y/uGDim.y,g.z/(4.*uGDim.z)+zo);
+    float w=i==0?1.5:1.;
+    vec4 ai=texture(SC,uv)*w;vec3 bi=texture(SC,uv+vec3(0.,0.,.25)).rgb*w;a+=ai;b+=bi;
+  }
+  if(a.a<.05){vec3 q=p+n*.5;if(fl)q.y=max(q.y,Y0+.03);vec3 g=clamp((q-uGMin)/uVox,vec3(.5),uGDim-.5);vec3 uv=vec3(g.x/uGDim.x,g.y/uGDim.y,g.z/(4.*uGDim.z)+zo);a=texture(SC,uv);b=texture(SC,uv+vec3(0.,0.,.25)).rgb;}
+  if(a.a<.02)return vec3(0.);
+  vec3 A0=max(a.rgb/a.a,0.);b/=a.a;
+  if(gNoDir)return PI*A0; // the light at the point, whichever way the surface faces
+  return PI*A0*clamp(1.+2.*dot(b,n)/(dot(A0,LUM)+1e-5),.15,3.);
+}
+vec3 cacheE(vec3 p,vec3 n){return cacheEs(uCache,p,n,uTapR);}
+
+
+in vec3 vP;in vec3 vN;flat in int vM;flat in int vL;
+uniform sampler3D uSdf;uniform vec3 uSDim;uniform float uSVox,uSdfOK,uAO,uWear;in vec3 vE;float gEd=1e3,gAO=1.;
+uniform sampler2D uShadowMap,uConc;uniform mat4 uShadowM;uniform int uPass;uniform vec3 uFwd,uInk;
+// concrete as a physically based material: triplanar mapping at true scale (one tile = 1.6 m), normal, tone and roughness from the texture
+vec4 triConc(vec3 p,vec3 n,out vec3 nb){
+  vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;
+  vec4 tx=texture(uConc,p.zy/1.6),ty=texture(uConc,p.xz/1.6+.37),tz=texture(uConc,p.xy/1.6+.71);
+  // a second read, turned 37 degrees and 2.9 times larger: the two lattices never line up, which hides the repeat and adds decimetre-scale tone
+  const mat2 R=mat2(.7986,-.6018,.6018,.7986);
+  float t2=texture(uConc,R*p.zy/4.63).b*w.x+texture(uConc,R*p.xz/4.63+.19).b*w.y+texture(uConc,R*p.xy/4.63+.53).b*w.z;
+  vec3 dn=w.x*vec3(0.,tx.g*2.-1.,tx.r*2.-1.)+w.y*vec3(ty.r*2.-1.,0.,ty.g*2.-1.)+w.z*vec3(tz.r*2.-1.,tz.g*2.-1.,0.);
+  nb=normalize(n+dn*1.0);
+  vec4 o=tx*w.x+ty*w.y+tz*w.z;o.b=.5*o.b+.5*t2;
+  return o;
+}
+// distance to the nearest surface, read from a field sampled every 15 cm ahead of time
+float sdfAt(vec3 q){return texture(uSdf,(q-uGMin)/(uSVox*uSDim)).r*1.5-.3;}
+// contact shading: step out along the normal; wherever the nearest surface is closer than the step, something crowds the point
+float contactAO(vec3 p,vec3 n){
+  float o=0.,w=1.,W=0.;
+  for(int i=0;i<4;i++){float h=.16+.27*float(i);o+=w*clamp((h-sdfAt(p+n*h))/h-.1,0.,1.);W+=w;w*=.7;}
+  return 1.-clamp(o/W*1.25,0.,1.);
+}
+vec3 concrete(int m,vec3 p,vec3 n,out vec3 nb,out float rough){
+  vec4 tc=triConc(p,n,nb);
+  vec3 base=(m==1)?(p.y<9.3?vec3(.45,.44,.42):vec3(.55,.54,.52)):m==3?vec3(.47,.46,.44):(m==4||m==15||m==16)?vec3(.42,.415,.40):vec3(.51,.50,.48);
+  vec3 pr=vec3(p.x*.8+p.z*.6,p.y,p.z*.8-p.x*.6);float macro=vnoise(pr*.31)*.55+vnoise(pr.zxy*.117+7.)*.45; // clouding over three to nine metres
+  vec3 c=base*(.96+.07*macro)*(.86+.28*tc.b);
+  if(m==1){
+    // formwork: lifts every 2.70 m, panels of 2.26 m, tie holes; lines are antialiased and fade out once thinner than a pixel
+    float u=abs(p.x)>abs(p.z)?p.z:p.x,fy=(p.y-Y0)/2.7,fu=u/2.26;
+    float jy=abs(fract(fy+.5)-.5)*2.7,ju=abs(fract(fu+.5)-.5)*2.26;
+    float aa=max(fwidth(p.y),fwidth(u)),fade=clamp(.012/max(aa,1e-5),0.,1.);
+    c*=.975+.05*hash(vec3(floor(fu),floor(fy),abs(p.x)>abs(p.z)?1.:2.));
+    c*=1.-.22*fade*(1.-smoothstep(.005,.005+aa+.003,jy));
+    c*=1.-.13*fade*(1.-smoothstep(.003,.003+aa+.003,ju));
+    vec2 th2=vec2(abs(fract(fu*2.+.5)-.5)*1.13,abs(fract(fy*2.+.5)-.5)*1.35);
+    c*=1.-.55*fade*(1.-smoothstep(.011,.011+aa+.002,length(th2)));
+    c*=.965+.07*vnoise(vec3(p.x*1.1,p.y*.1,p.z*1.1));               // faint vertical weathering
+  }else if(m==3){
+    float sx=p.z/.8308;vec2 jt=abs(fract(vec2(p.x,sx)/2.26+.5)-.5)*2.26;float aa=max(fwidth(p.x),fwidth(sx)),fade=clamp(.015/max(aa,1e-5),0.,1.);
+    c*=.97+.06*hash(vec3(floor(p.x/2.26),floor(sx/2.26),3.));
+    c*=1.-.4*fade*(1.-smoothstep(.008,.008+aa+.003,min(jt.x,jt.y)));
+  }
+  rough=mix(.70,.93,tc.a);
+  if(uWear>0.){
+    float ed=gEd,nz=vnoise(p*42.)*.55+vnoise(p*11.)*.45,big=vnoise(p*2.3);
+    float chip=1.-smoothstep(0.,.03,ed-(nz-.42)*.045);                 // ragged arris, one to four centimetres, where the paste broke away
+    float rub=(1.-smoothstep(0.,.16,ed))*(.35+.65*big);                // a wider band polished by hands and feet
+    c=mix(c,c*1.2+.035,clamp(chip*.85+rub*.3,0.,1.)*uWear);            // the exposed paste and aggregate are lighter than the skin
+    c*=1.-.4*uWear*chip*step(.8,hash(floor(p*170.)));                  // dark stones showing in the break
+    rough=mix(rough,.95,chip*uWear);
+    // the arris is no longer sharp: lean the normal over the edge so it catches light like a rounded corner
+    vec3 dpx=dFdx(p),dpy=dFdy(p),r1=cross(dpy,n),r2=cross(n,dpx);float det=dot(dpx,r1);
+    float ex=dFdx(ed),ey=dFdy(ed);
+    if(abs(det)>1e-12&&ed<.05){vec3 gd=(r1*ex+r2*ey)/det;nb=normalize(nb-gd*.6*(1.-smoothstep(0.,.04,ed))*uWear);}
+    c*=1.-uWear*.42*(1.-gAO)*(.55+.45*big);                            // dust and damp gather where surfaces meet
+  }
+  return c*mix(.86,1.,smoothstep(.25,.6,tc.a));                     // pores sit a little darker
+}
+float sunVis(vec3 p,vec3 n){
+  vec4 sc=uShadowM*vec4(p+n*.07,1.);vec3 s=sc.xyz/sc.w*.5+.5;
+  if(s.x<0.||s.x>1.||s.y<0.||s.y>1.||s.z>1.)return 1.;
+  float v=0.,tx=1.2/float(textureSize(uShadowMap,0).x);
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)v+=step(s.z-.0008,texture(uShadowMap,s.xy+vec2(float(i),float(j))*tx).r);
+  return v/9.;
+}
+vec3 turbo(float x){x=clamp(x,0.,1.);
+  vec3 a=vec3(.1357,.0914,.1066),b=vec3(4.5974,2.1856,12.5925),c=vec3(-42.3277,4.8052,-60.1097),d=vec3(130.5887,-14.0195,109.0745),e=vec3(-150.5666,4.2109,-88.5066),f=vec3(58.1375,2.7747,26.8183);
+  return clamp(a+x*(b+x*(c+x*(d+x*(e+x*f)))),0.,1.);}
+// Light bounced from the places the sun reaches indoors. Those places are listed each time the sun moves (at most 40 patches);
+// here each one lights the point as a small diffuse source, without shadows, and what it sends on to bounce again is added as
+// an even glow over the same storey. Cheap enough to follow the sun while it is dragged.
+float storey(float y){return y<3.3?0.:y<Y0-.05?1.:2.;}
+vec3 sunBounce(vec3 p,vec3 n){
+  float s=storey(p.y+n.y*.1);vec3 E=uVplAmb[int(s)];
+  for(int k=0;k<40;k++){
+    vec3 d=uVplP[k]-p;float r2=dot(d,d);vec3 w=d*inversesqrt(max(r2,1e-6));
+    float same=abs(storey(uVplP[k].y)-s)<.5?1.:0.;
+    E+=uVplF[k]*(same*max(dot(uVplN[k],-w),0.)*max(dot(n,w),0.)/(r2+.7));}
+  return E;
+}
+// The radiosity solution for the sun's light indoors, solved on the processor each time the sun comes to rest. It is stored on
+// a 0.9 m lattice, six values per cell: the light arriving on surfaces that face +x, -x, +y, -y, +z and -z.
+vec3 radTap(vec3 g,float bin){vec4 v=texture(uRad,vec3(g.x/uRadDim.x,g.y/uRadDim.y,(clamp(g.z,.5,uRadDim.z-.5)+bin*uRadDim.z)/(6.*uRadDim.z)));return v.a>.004?v.rgb/v.a:vec3(0.);}
+vec4 radTap4(vec3 g,float bin){return texture(uRad,vec3(g.x/uRadDim.x,g.y/uRadDim.y,(clamp(g.z,.5,uRadDim.z-.5)+bin*uRadDim.z)/(6.*uRadDim.z)));}
+vec3 radE(vec3 p,vec3 n){vec3 g=(p+n*.3-uGMin)/uRadH,w=n*n;
+  vec4 v=w.x*radTap4(g,n.x>0.?0.:1.)+w.y*radTap4(g,n.y>0.?2.:3.)+w.z*radTap4(g,n.z>0.?4.:5.);return v.a>.004?v.rgb/v.a:vec3(0.);}
+// illuminance: the continuous colour scale, with a hairline white contour at each mark of the scale (1, 3, 10, 30 … lux)
+vec3 luxBand(float xc,float x,float w){vec3 c=turbo(xc/uLuxD);if(x<=0.)return c;
+  float dc=floor(x),fr=x-dc;bool hi=fr>=.4771;float lo=dc+(hi?.4771:0.),up=dc+(hi?1.:.4771);
+  // distance to the nearest level, measured in pixels, so the line keeps one width wherever the light changes fast or slowly
+  float px=min(lo>0.?x-lo:1e3,up-x)/max(w,1e-5);return mix(c,vec3(1.),.9*(1.-smoothstep(.25,.8,px))*(1.-smoothstep(.5,1.2,w)));}
+float gLxS=-1.;
+// openings: the same volumes the ray-traced scene subtracts from the concrete
+void cuts(int m,vec3 p){
+  float pd=dot(p-P0,NR);
+  if(m==1||m==19){
+    if(pd>.552||p.y<Y0-.31)discard;
+    if(m==19){float dO=shellOuter(p);if(dO>.012||dO<-gTh-.012)discard;return;}
+    vec2 ap=abs(p.xz);float mx=max(ap.x,ap.y);
+    float phi=atan(p.x,p.z);if(phi<0.)phi+=6.2831853;
+    float ys=Y0+1.5+4.2*spiralS(phi),u=ap.x>ap.y?p.z:p.x,rho=length(p.xz);
+    if(OP(4)&&abs(p.y-ys)<.08&&min(ap.x,ap.y)<.62*mx&&min(phi,6.2831853-phi)*rho>.3&&abs(mod(u+.75,1.5)-.75)<.28)discard;
+    if(OP(6)&&p.x<-A+1.&&abs(p.y-(Y0+1.4))<1.4&&abs(p.z-3.5)<2.2)discard;
+    vec3 q=p-uC3;if(OP(3)&&max(abs(dot(q,uU3)),abs(dot(q,uV3)))<.7&&abs(dot(q,uA3))<2.6)discard;
+    if(OP(0)&&p.x>0.&&abs(p.z-.3)<4.5&&p.y>10.&&p.y<19.5)for(int i=0;i<NSTAR;i++){q=p-uStarP[i];float h=dot(q,uStarA[i]);if(abs(h)<.6&&length(q-h*uStarA[i])<uStarR[i])discard;}
+  }else if(m==2||m==3){
+    vec3 q=p-uC1;float h=dot(q,uA1),rad=length(q-h*uA1);if(rad<(m==3?.95:.8)&&(m==3||OP(1)))discard;
+    q=p-uC2;float b2=max(abs(dot(q,uU2))-.75,abs(dot(q,uV2))-.85);if(b2<(m==3?.15:0.)&&(m==3||OP(2)))discard;
+  }else if(m==9){if(p.y>20.&&pd<-.36)discard;}
+  else if(m==10&&!OP(0))discard;
+}
+void main(void){
+  vec3 p=vP;int m=vM;
+  if(uPass!=1){if(((uLay>>vL)&1)==0)discard;if(uClipN>0&&clipD(p)>0.)discard;}
+  else if(uClipLight==1&&uClipN>0&&clipD(p)>0.)discard;
+  cuts(m,p);
+  if(uPass==1){pc_fragColor=vec4(1.);return;}
+  if(uPass==3){pc_fragColor=vec4(0.,0.,0.,1.);return;} // depth of what is seen, for the lines where solids meet
+  gSun=uSun;gSunE=uSunE;gLobe=false;
+  if(!gl_FrontFacing&&m==1){pc_fragColor=uPass==2?vec4(0.):vec4(vec3(.012),1.);return;} // looking into a cut solid: the section is filled black and edged with a white line
+  vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;
+  if(m==1){ // the shell is a smooth surface: take its true normal, so facets of the mesh do not show in the light
+    const vec2 e=vec2(.04,0.);vec3 g=normalize(vec3(shellOuter(p+e.xyy)-shellOuter(p-e.xyy),shellOuter(p+e.yxy)-shellOuter(p-e.yxy),shellOuter(p+e.yyx)-shellOuter(p-e.yyx)));
+    float s=dot(g,n);if(abs(s)>.7)n=g*sign(s);}
+  vec3 rd=uUseOrthographicCamera?uFwd:normalize(p-cameraPosition);
+  int ma=m==19?1:m;
+  if(uView==6){ // line drawing: paper, a contour where the surface turns away, a light tone where the sun does not reach
+    float kk=abs(dot(n,rd)),c=dot(n,gSun),lit=(c>0.&&gSunE.x+gSunE.z>0.)?sunVis(p,n)*smoothstep(0.,.12,c):0.;
+    vec3 col=mix(uBg,uInk,.08*(1.-lit));col=mix(uInk,col,smoothstep(.03,.16,kk));
+    pc_fragColor=uPass==2?vec4(0.):vec4(col,1.);return;
+  }
+  if(uView>=2&&uView<5){
+    vec3 c=uView==2?matCol(ma):uView==3?provCol(ma):n*.5+.5;
+    if(uView!=4)c*=.5+.5*max(dot(n,normalize(vec3(.4,.8,.3))),0.)+.15*max(dot(n,-rd),0.);
+    pc_fragColor=uPass==2?vec4(0.):vec4(c,1.);return;
+  }
+  vec3 Lo;
+  if(m==10){
+    int bi=0;float bd=1e9;for(int i=0;i<NSTAR;i++){vec3 q=p-uStarP[i];float dd=dot(q,q);if(dd<bd){bd=dd;bi=i;}}
+    float ca=dot(rd,uStarA[bi]);Lo=ca>0.?min(rodL(uStarA[bi],ca),vec3(40.)):vec3(.03);
+  }else{
+    vec3 alb=albedo(ma,p),nb=n,spec=vec3(0.);float rough=.6;
+    gEd=min(vE.x,min(vE.y,vE.z));gAO=uSdfOK>.5?contactAO(p,n):1.;
+    if(uView==0&&ma==18)alb=mix(alb,alb*1.5+.04,(1.-smoothstep(0.,.018,gEd-(vnoise(p*60.)-.4)*.02))*.7*uWear); // bench edges rubbed pale
+    if(uView==0){float sat=max(alb.r,max(alb.g,alb.b))-min(alb.r,min(alb.g,alb.b));if(sat<.1)alb=concrete(ma,p,n,nb,rough);}
+    if(uView==5)alb=vec3(1.);
+    // until the first pass of the light solve lands, a plain sky term stands in for the stored light
+    // One statement at a time. Written as a single expression, the indoor flag set by the first lookup was read by the later
+    // terms before it was set on Direct3D drivers (the order of evaluation inside an expression is not defined), and the sun's
+    // bounced light was silently dropped there.
+    vec3 Ec;
+    if(uCacheOK>.5){
+      Ec=cacheE(p,n)*uCacheK;bool indoor=gIndoor;
+      if(uCache2K>0.)Ec+=cacheEs(uCache2,p,n,uTapR2)*uCache2K;
+      if(indoor&&uVplK>0.)Ec+=sunBounce(p,n)*uVplK;
+      if(indoor&&uRadK>0.)Ec+=radE(p,n)*uRadK;
+    }else Ec=sky(normalize(n+vec3(0.,.5,0.)))*PI*(inside(p+n*.2)?.03:.55);
+    vec3 Ein=Ec,V=-rd,Esm=Ec;
+    // The contour lines of the illuminance view are drawn like isobars, from a field that depends on the place only: the light
+    // arriving at the point from all sides (not on the one surface), read through a footprint three to six metres wide, with the
+    // sun's bounce added and the direct sun left out. Such a field has no jumps at corners or edges, so its levels run on
+    // unbroken from wall to floor to bench.
+    if(uView==5&&uCacheOK>.5){gNoDir=true;Esm=(cacheEs(uCache,p,n,1.5)+cacheEs(uCache,p,n,3.))*.5*uCacheK;gNoDir=false;
+      if(gIndoor&&uRadK>0.){vec3 g=(p+n*.3-uGMin)/uRadH;vec4 s=radTap4(g,0.)+radTap4(g,1.)+radTap4(g,2.)+radTap4(g,3.)+radTap4(g,4.)+radTap4(g,5.);if(s.a>.004)Esm+=s.rgb/s.a*uRadK;}}
+    Ein*=mix(1.,gAO*gAO,uAO); // contact shading acts on the diffuse sky light only, never on the sun
+    float c=dot(nb,gSun);
+    if(c>0.&&dot(n,gSun)>0.&&gSunE.x+gSunE.z>0.){
+      float vis=sunVis(p,n);Ein+=gSunE*c*vis;
+      if(uView==0&&vis>0.){ // GGX highlight from the sun
+        vec3 Hh=normalize(V+gSun);float a=rough*rough,a2=a*a,NoH=max(dot(nb,Hh),0.),NoV=max(dot(nb,V),.05),dd=NoH*NoH*(a2-1.)+1.,k=a*.5;
+        float D=a2/(PI*dd*dd),Vs=1./(4.*(NoV*(1.-k)+k)*(c*(1.-k)+k)),F=.04+.96*pow(1.-max(dot(V,Hh),0.),5.);
+        spec=gSunE*c*vis*D*Vs*F;
+      }
+    }
+    if(OP(0)&&gSun.x>.05&&gSunE.x>0.&&p.y>Y0-.01&&inside(p+n*.05)){ // the floor lies exactly at Y0: a strict test there passed on some pixel rows and failed on others
+      for(int i=0;i<NSTAR;i++){
+        vec3 a=uStarA[i],l=uStarP[i]-a*.125-p;float dist=length(l);vec3 w=l/dist;float cx=dot(n,w),cl=dot(w,a),cs=dot(gSun,a);
+        if(cx>0.&&cl>0.&&cs>.03){float wr=max(0.,1.-abs(acos(clamp(cl,0.,1.))-acos(cs))/.035);
+          Ein+=gSunE*.88*wr/(6.2832*max(sqrt(1.-cs*cs),.035)*.035)*cx*cl*PI*uStarR[i]*uStarR[i]/max(dist*dist,.36);}
+      }
+    }
+    Lo=alb/PI*Ein+spec;
+    if(uView==5)gLxS=log(max(dot(Esm,LUM)*5700.,1.))/log(10.);
+    if(uView==0)Lo+=Ec/PI*(.04+.96*pow(1.-max(dot(nb,V),0.),5.))*(1.-rough)*.8; // grazing sheen from the surrounding light
+  }
+  float lum=dot(Lo,LUM);
+  if(uPass==2){pc_fragColor=vec4(clamp((log2(max(lum,1e-6))+14.)/28.,0.,1.),1.,uCacheOK>.5&&!gIndoor?0.:1.,1.);return;} // blue marks a point indoors, for metering the rooms in a section
+  if(uView==5){float lx=log(max(lum*PI*5700.,1.))/log(10.),ls=gLxS<0.?lx:gLxS;pc_fragColor=vec4(luxBand(lx,ls,fwidth(ls)),1.);return;}
+  vec3 c=Lo*uExp;
+  c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
+  c=pow(clamp(c,0.,1.),vec3(1./2.2));
+  c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;
+  pc_fragColor=vec4(c,1.);
+}`;
+
+/* ---------- renderer host: the three passes of erichlof's InitCommon.js, driven by this page's own camera and controls ---------- */
+let capB,capF,capMat,capScene,vplT=0,shadowLo,shadowFullAt=0,sunLater=0,bm,edgeRT=null,edgeScene,edgeMat,cutMesh,meshSrc,cutKey='',lineMesh,meshScene,meshMat,meshCam,meshOrtho,lightCam,shadowRT,glassMesh,meterRT,dummyTex,shadowKey='',lastDraw=0,bakeLayer=0,layersPerFrame=2,slowN=0,bakeGoal=160,pxScale=1,quiet=false,lastFrameT=0,emaF=16,moveScale=1;
+let renderer,context,rayTracingScene,screenCopyScene,screenOutputScene,meterScene,bakeScene,orthoCamera,worldCamera,cacheSrc,cacheDst;
+const QS=new URLSearchParams(location.search),PRE=+QS.get('pre')||0;
+const VOX=+QS.get('vox')||0.3,GMIN=[-22.7,-0.2,-15],GDIM=[Math.round(37.2/VOX),Math.round(34.5/VOX),Math.round(30/VOX)],BAKE_MAX=+(new URLSearchParams(location.search).get('bake'))||160;let bakeN=0,lightKey='',bakeReady=false,solveOff=false,mkCache=null,liveAsked=false,preTex=null,preData=null,preT=-1,preFail=false,sunKey='',sunT=0,sunOnlyBake=false,wasLive=null;
+// The sky light is solved ahead of time and shipped with the page (two stores: clear and overcast sky, sun down). Light is linear,
+// so any mix of the two skies at any brightness is a weighted sum. The live solve is only started when asked for, or when the
+// state is one the stored files do not cover (openings changed, coloured sky, cuts that let light in).
+const wantLive=()=>PRE>0||S.gi=='live'||S.open!=223||S.sky>1||S.clipLight||preFail;
+function ensureLive(){ if(liveAsked)return;liveAsked=true;
+  cacheSrc=mkCache();cacheDst=mkCache();for(const c of [cacheSrc,cacheDst]){c.texture.generateMipmaps=false;c.texture.minFilter=c.texture.magFilter=THREE.LinearFilter;c.texture.wrapS=c.texture.wrapT=c.texture.wrapR=THREE.ClampToEdgeWrapping;}
+  rayTracingUniforms.uCache.value=cacheSrc.texture;bakeN=0;bakeLayer=0;
+  // the ray-marching shader of the solve is heavy to compile: do it off the main thread
+  (renderer.compileAsync?renderer.compileAsync(bakeScene,orthoCamera):Promise.resolve()).then(()=>{bakeReady=true;touch();},()=>{bakeReady=true;});}
+function loadPre(){import('./js/light.js').then(m=>{const L=m.default,bin=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+    if(L.dims.join()!=GDIM.join())throw new Error('lattice mismatch');
+    preData={n:L.n,idx:new Uint32Array(bin(L.idx).buffer),q:L.q.map(bin),lo:L.lo,span:L.span};touch();}).catch(e=>{console.warn(e);preFail=true;touch();});}
+/* ---------- radiosity of the sun's light indoors ----------
+   A classic progressive radiosity solve, run on the processor in slices of a few milliseconds so that nothing stalls.
+   Patches: the indoor surfaces, cut into pieces of about 0.9 m from the stored distance field (one piece per lattice cell and
+   facing direction). Sources: the places the sun reaches. Each shot sends a patch's unshot light to every patch it can see;
+   visibility is a ray marched through the distance field, so the tribune, the floors and the walls cast their shadows.
+   The brightest unshot patch shoots next, until little is left; the remainder is spread evenly. */
+const RAD={h:.9,n:0,job:null,done:false,prog:0,tex:null,fade:0};
+const insideJS=(x,y,z)=>{if(y>Y0){const s=shellD(x,y,z);return s.d<-s.th&&.83077*(y-HT)+.55662*(z+5.5)<0;}return Math.max(Math.abs(x),Math.abs(z))<G&&y>0;};
+function radBuild(){
+  const C=sdfCPU,[NX,NY,NZ]=C.d,v=C.v,raw=C.raw,h=RAD.h,GX=Math.ceil(NX*v/h),GY=Math.ceil(NY*v/h),GZ=Math.ceil(NZ*v/h),acc=new Map(),sx=1,sy=NX,sz=NX*NY;
+  for(let iz=1;iz<NZ-1;iz++)for(let iy=1;iy<NY-1;iy++){let i=(iz*NY+iy)*NX+1;for(let ix=1;ix<NX-1;ix++,i++){const r=raw[i];if(r<51||r>77)continue; // air within one voxel of a surface
+      let gx=raw[i+sx]-raw[i-sx],gy=raw[i+sy]-raw[i-sy],gz=raw[i+sz]-raw[i-sz];const gl=Math.hypot(gx,gy,gz);if(gl<6)continue;gx/=gl;gy/=gl;gz/=gl;
+      const ax=Math.abs(gx),ay=Math.abs(gy),az=Math.abs(gz),m=Math.max(ax,ay,az),d=r/255*1.5-.3;if(d>=v*m)continue;          // exactly one layer of voxels per surface
+      const px=GMIN[0]+(ix+.5)*v,py=GMIN[1]+(iy+.5)*v,pz=GMIN[2]+(iz+.5)*v;if(!insideJS(px,py,pz))continue;
+      const bin=m==ax?(gx>0?0:1):m==ay?(gy>0?2:3):(gz>0?4:5),cx=Math.floor((px-GMIN[0])/h),cy=Math.floor((py-GMIN[1])/h),cz=Math.floor((pz-GMIN[2])/h),key=((cz*GY+cy)*GX+cx)*6+bin;
+      let a=acc.get(key);if(!a){a=[0,0,0,0,0,0,0];acc.set(key,a);}const w=v*v/m;a[0]+=(px-gx*d)*w;a[1]+=(py-gy*d)*w;a[2]+=(pz-gz*d)*w;a[3]+=gx*w;a[4]+=gy*w;a[5]+=gz*w;a[6]+=w;}}
+  const n=acc.size,P=new Float32Array(n*3),N=new Float32Array(n*3),Ar=new Float32Array(n),K=new Int32Array(n);let j=0;
+  for(const [key,a] of acc){const l=Math.hypot(a[3],a[4],a[5])||1;N[j*3]=a[3]/l;N[j*3+1]=a[4]/l;N[j*3+2]=a[5]/l;
+    P[j*3]=a[0]/a[6]+N[j*3]*.2;P[j*3+1]=a[1]/a[6]+N[j*3+1]*.2;P[j*3+2]=a[2]/a[6]+N[j*3+2]*.2;Ar[j]=a[6];K[j]=key;j++;}
+  const map=new Map();for(let q=0;q<n;q++)map.set(K[q],q);
+  Object.assign(RAD,{n,P,N,Ar,K,GX,GY,GZ,map});window.__rad=n;
+}
+function radVis(ax,ay,az,bx,by,bz){ // is the straight line between two points clear? marched through the distance field
+  const C=sdfCPU,raw=C.raw,NX=C.d[0],NY=C.d[1],NZ=C.d[2],iv=1/C.v,dx=bx-ax,dy=by-ay,dz=bz-az,L=Math.hypot(dx,dy,dz);if(L<.35)return true;
+  const ux=dx/L,uy=dy/L,uz=dz/L,x0=(ax-GMIN[0])*iv,y0=(ay-GMIN[1])*iv,z0=(az-GMIN[2])*iv;let t=.12;const end=L-.1;
+  while(t<end){const ix=(x0+ux*t*iv)|0,iy=(y0+uy*t*iv)|0,iz=(z0+uz*t*iv)|0;if(ix<0||iy<0||iz<0||ix>=NX||iy>=NY||iz>=NZ)return true;
+    const d=raw[(iz*NY+iy)*NX+ix]*.0058824-.3;if(d<.03)return false;t+=d>.12?d*.9:.11;}
+  return true;
+}
+function* radSolve(pts,sdN){ // pts: every lit sample of the sun's view indoors [x,y,z,area facing the sun]
+  const {n,P,N,Ar,GX,GY,map}=RAD,h=RAD.h,rho=.45,E=new Float32Array(n*3),U=new Float32Array(n*3);let t0=performance.now(),budget=5;
+  const SH=Math.min(300,n),total=SH;let step=0;
+  const shoot=(sx,sy,sz,nx,ny,nz,fr,fg,fb,area,self)=>{ // fr..: radiant intensity towards the normal; area softens the near field
+    for(let j=0;j<n;j++){if(j==self)continue;const dx=P[j*3]-sx,dy=P[j*3+1]-sy,dz=P[j*3+2]-sz,r2=dx*dx+dy*dy+dz*dz,c1=nx*dx+ny*dy+nz*dz;if(c1<=0)continue;
+      const c2=-(N[j*3]*dx+N[j*3+1]*dy+N[j*3+2]*dz);if(c2<=0)continue;const f=c1*c2/(r2*(r2+area));if(f<2e-5)continue;
+      if(!radVis(sx,sy,sz,P[j*3],P[j*3+1],P[j*3+2]))continue;
+      E[j*3]+=fr*f;E[j*3+1]+=fg*f;E[j*3+2]+=fb*f;const k=rho*f;U[j*3]+=fr*k;U[j*3+1]+=fg*k;U[j*3+2]+=fb*k;}};
+  // the sunlight each patch receives becomes its first unshot light (the direct sun itself is drawn by the picture, not stored here)
+  const find=(x,y,z,nn)=>{const ax=Math.abs(nn[0]),ay=Math.abs(nn[1]),az=Math.abs(nn[2]),mx=Math.max(ax,ay,az),bin=mx==ax?(nn[0]>0?0:1):mx==ay?(nn[1]>0?2:3):(nn[2]>0?4:5);
+    for(const o of [.08,.3,-.1,.55]){const cx=Math.floor((x+nn[0]*o-GMIN[0])/h),cy=Math.floor((y+nn[1]*o-GMIN[1])/h),cz=Math.floor((z+nn[2]*o-GMIN[2])/h),q=map.get(((cz*GY+cy)*GX+cx)*6+bin);if(q!==undefined)return q;}
+    let b=-1,bd=4;for(let q=0;q<n;q++){const dx=P[q*3]-x,dy=P[q*3+1]-y,dz=P[q*3+2]-z,d=dx*dx+dy*dy+dz*dz;if(d<bd&&N[q*3]*nn[0]+N[q*3+1]*nn[1]+N[q*3+2]*nn[2]>.5){bd=d;b=q;}}return b;};
+  for(let i=0;i<pts.length;i++){const p=pts[i],q=find(p[0],p[1],p[2],sdN(p));if(q>=0){const k=rho*p[3]/Ar[q];U[q*3]+=sun.E[0]*k;U[q*3+1]+=sun.E[1]*k;U[q*3+2]+=sun.E[2]*k;}
+    if((i&63)==0&&performance.now()-t0>budget){yield;t0=performance.now();}}
+  for(let it=0;it<SH;it++){let best=-1,bp=0,sum=0;for(let j=0;j<n;j++){const pw=(U[j*3]+U[j*3+1]+U[j*3+2])*Ar[j];sum+=pw;if(pw>bp){bp=pw;best=j;}}
+    if(best<0||bp<sum*2e-4)break;const a=Ar[best],k=a/Math.PI; // exitance x area / pi = intensity towards the normal
+    const ur=U[best*3],ug=U[best*3+1],ub=U[best*3+2];U[best*3]=U[best*3+1]=U[best*3+2]=0;
+    shoot(P[best*3],P[best*3+1],P[best*3+2],N[best*3],N[best*3+1],N[best*3+2],ur*k,ug*k,ub*k,a/Math.PI,best);
+    RAD.prog=++step/total;if(performance.now()-t0>budget){yield;t0=performance.now();}}
+  // what is still unshot keeps bouncing: spread it evenly over the storey it is in, with the series of later bounces summed
+  const st=y=>y<3.3?0:y<Y0-.05?1:2,rem=[[0,0,0],[0,0,0],[0,0,0]],ar=[1e-6,1e-6,1e-6];
+  for(let j=0;j<n;j++){const s=st(P[j*3+1]);ar[s]+=Ar[j];for(let c=0;c<3;c++)rem[s][c]+=U[j*3+c]*Ar[j];}
+  for(let j=0;j<n;j++){const s=st(P[j*3+1]);for(let c=0;c<3;c++)E[j*3+c]+=rem[s][c]/ar[s]/(1-rho);}
+  // To the lattice, one value per cell and facing. A facing with no patch in a cell first takes the mean of the other facings
+  // of that same cell (the same place is a better guess than a distant surface); cells still empty take their neighbours'
+  // mean, three times over. Last, one gentle smoothing pass over the whole lattice takes the patch pattern out of the picture.
+  const {GZ,K}=RAD,cells=GX*GY*GZ,sz=cells*6,D=new Float32Array(sz*4);
+  for(let j=0;j<n;j++){const key=K[j],bin=key%6,cell=(key-bin)/6,o=(bin*cells+cell)*4;D[o]=E[j*3];D[o+1]=E[j*3+1];D[o+2]=E[j*3+2];D[o+3]=1;}
+  const real=new Uint8Array(sz);for(let q=0;q<sz;q++)real[q]=D[q*4+3]>0?1:0;
+  yield;
+  const sweep=(fill)=>{const S=D.slice();for(let b=0;b<6;b++)for(let z=0;z<GZ;z++)for(let y=0;y<GY;y++)for(let x=0;x<GX;x++){const o=(((b*GZ+z)*GY+y)*GX+x)*4,has=S[o+3]>0;if(fill==has)continue;
+      let r=0,g=0,bl=0,c=0;const nb=(xx,yy,zz)=>{if(xx<0||yy<0||zz<0||xx>=GX||yy>=GY||zz>=GZ)return;const q=(((b*GZ+zz)*GY+yy)*GX+xx)*4;if(S[q+3]>0){r+=S[q];g+=S[q+1];bl+=S[q+2];c++;}};
+      nb(x-1,y,z);nb(x+1,y,z);nb(x,y-1,z);nb(x,y+1,z);nb(x,y,z-1);nb(x,y,z+1);if(!c)continue;
+      if(fill){D[o]=r/c;D[o+1]=g/c;D[o+2]=bl/c;D[o+3]=1;}else{const w=2;D[o]=(S[o]*w+r)/(w+c);D[o+1]=(S[o+1]*w+g)/(w+c);D[o+2]=(S[o+2]*w+bl)/(w+c);}}};
+  for(let pass=0;pass<3;pass++){sweep(true);yield;}
+  sweep(false);yield;
+  // entries that were only filled in count for little when the picture blends the facings: stored premultiplied by that weight
+  for(let q=0;q<sz;q++)if(!real[q]&&D[q*4+3]>0){D[q*4]*=.12;D[q*4+1]*=.12;D[q*4+2]*=.12;D[q*4+3]=.12;}
+  const H=new Uint16Array(sz*4),hf=THREE.DataUtils.toHalfFloat;for(let i=0;i<H.length;i++)H[i]=hf(Math.min(D[i],60000));
+  if(!RAD.tex){RAD.tex=new THREE.Data3DTexture(H,GX,GY,GZ*6);RAD.tex.format=THREE.RGBAFormat;RAD.tex.type=THREE.HalfFloatType;RAD.tex.minFilter=RAD.tex.magFilter=THREE.LinearFilter;RAD.tex.wrapS=RAD.tex.wrapT=RAD.tex.wrapR=THREE.ClampToEdgeWrapping;RAD.tex.generateMipmaps=false;}
+  else RAD.tex.image.data=H;
+  RAD.tex.needsUpdate=true;const R=rayTracingUniforms;R.uRad.value=RAD.tex;R.uRadDim.value.set(GX,GY,GZ);R.uRadH.value=RAD.h;RAD.done=true;RAD.fadeT=performance.now();
+}
+// Sun patches indoors as point sources: read the sun's view at 256 x 256, keep the texels that land inside the building, and
+// merge them on a grid until at most 40 remain. Each carries the sunlight it receives times the reflectance of concrete.
+let vplRT=null,vplScene=null,vplMat=null,sdfCPU=null,sunInfo='';
+function buildVpl(src){
+  const R=rayTracingUniforms,N=256;
+  if(!vplRT){vplRT=new THREE.WebGLRenderTarget(N,N,{depthBuffer:false,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
+    vplMat=new THREE.ShaderMaterial({uniforms:{uShadowMap:{value:null},uSunInv:{value:new THREE.Matrix4()},uSun:{value:new THREE.Vector3()},uOpen:{value:0},uPart:{value:0},uLo:{value:vec(GMIN)},uExt:{value:new THREE.Vector3(37.2,34.5,30)},uN:{value:N}},vertexShader:VS,fragmentShader:FS_VPL,depthTest:false,depthWrite:false});
+    vplScene=new THREE.Scene();const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),vplMat);q.frustumCulled=false;vplScene.add(q);}
+  const U=vplMat.uniforms;U.uShadowMap.value=(src||shadowRT).depthTexture;U.uSunInv.value.copy(R.uShadowM.value).invert();U.uSun.value.set(...sun.dir);U.uOpen.value=S.open;
+  const pa=new Uint8Array(N*N*4),pb=new Uint8Array(N*N*4);
+  U.uPart.value=0;renderer.setRenderTarget(vplRT);renderer.render(vplScene,orthoCamera);renderer.readRenderTargetPixels(vplRT,0,0,N,N,pa);
+  U.uPart.value=1;renderer.render(vplScene,orthoCamera);renderer.readRenderTargetPixels(vplRT,0,0,N,N,pb);renderer.setRenderTarget(null);
+  const sA=(54/N)*(54/N)/16,pts=[];let sunA=0;
+  for(let i=0;i<pa.length;i+=4){const c=Math.round(pb[i+2]/15);if(c>0){pts.push([GMIN[0]+(pa[i]*256+pa[i+1])/65535*37.2,GMIN[1]+(pa[i+2]*256+pa[i+3])/65535*34.5,GMIN[2]+(pb[i]*256+pb[i+1])/65535*30,c*sA]);sunA+=c*sA;}}
+  // shown in the Light line, so it can be checked that the sun is found indoors: lit area seen from the sun, and its light
+  sunInfo=pts.length?' · sun indoors '+sunA.toFixed(1)+' m², '+Math.round(sunA*(.2126*sun.E[0]+.7152*sun.E[1]+.0722*sun.E[2])*5.7)+' klm':' · no sun indoors';
+  const sd=(x,y,z)=>{const C=sdfCPU,ix=Math.max(0,Math.min(C.d[0]-1,Math.floor((x-GMIN[0])/C.v))),iy=Math.max(0,Math.min(C.d[1]-1,Math.floor((y-GMIN[1])/C.v))),iz=Math.max(0,Math.min(C.d[2]-1,Math.floor((z-GMIN[2])/C.v)));return C.raw[(iz*C.d[1]+iy)*C.d[0]+ix];};
+  const nrmAt=p=>{if(!sdfCPU)return sun.dir;const h=.2,n=[sd(p[0]+h,p[1],p[2])-sd(p[0]-h,p[1],p[2]),sd(p[0],p[1]+h,p[2])-sd(p[0],p[1]-h,p[2]),sd(p[0],p[1],p[2]+h)-sd(p[0],p[1],p[2]-h)],l=Math.hypot(...n);return l>0?n.map(v=>v/l):sun.dir;};
+  let g=1,cl;
+  for(;;){cl=new Map();for(const p of pts){const k=Math.floor(p[0]/g)+'_'+Math.floor(p[1]/g)+'_'+Math.floor(p[2]/g);let c=cl.get(k);if(!c){c=[0,0,0,0,0,0,0];cl.set(k,c);}
+      const n=nrmAt(p),w=p[3];c[0]+=p[0]*w;c[1]+=p[1]*w;c[2]+=p[2]*w;c[3]+=w;c[4]+=n[0]*w;c[5]+=n[1]*w;c[6]+=n[2]*w;}
+    if(cl.size<=40)break;g*=1.4;}
+  let k=0;const rho=.45/Math.PI,list=[];
+  for(const c of cl.values()){const l=Math.hypot(c[4],c[5],c[6])||1,n=[c[4]/l,c[5]/l,c[6]/l];
+    R.uVplP.value[k].set(c[0]/c[3]+n[0]*.1,c[1]/c[3]+n[1]*.1,c[2]/c[3]+n[2]*.1);R.uVplN.value[k].set(...n);R.uVplF.value[k].set(sun.E[0]*c[3]*rho,sun.E[1]*c[3]*rho,sun.E[2]*c[3]*rho);
+    list.push({p:[c[0]/c[3]+n[0]*.1,c[1]/c[3]+n[1]*.1,c[2]/c[3]+n[2]*.1],n,F:[sun.E[0]*c[3]*rho,sun.E[1]*c[3]*rho,sun.E[2]*c[3]*rho]});k++;}
+  // what the patches send on to bounce again, spread evenly over the storey they are in (reflectance 0.45, so 0.45/0.55 of it)
+  const amb=[[0,0,0],[0,0,0],[0,0,0]],area=[1500,1500,3800];
+  for(let i=0;i<k;i++){const y=R.uVplP.value[i].y,s=y<3.3?0:y<Y0-.05?1:2,F=R.uVplF.value[i];amb[s][0]+=F.x;amb[s][1]+=F.y;amb[s][2]+=F.z;}
+  for(let s=0;s<3;s++)R.uVplAmb.value[s].set(...amb[s].map(v=>v*Math.PI*.818/area[s]));
+  for(let i=k;i<40;i++)R.uVplF.value[i].set(0,0,0);
+  R.uVplCount.value=k;window.__vpl=k;
+  // the full solve starts only from the full-size list, that is, when the sun has come to rest
+  RAD.done=false;RAD.job=null;if(!src&&sdfCPU&&sun.alt>0&&k>0){if(!RAD.n)radBuild();RAD.job=radSolve(pts,nrmAt);RAD.prog=0;}
+}
+function loadSdf(){import('./js/sdf.js').then(async m=>{const F=m.default,z=Uint8Array.from(atob(F.z),c=>c.charCodeAt(0));
+    const raw=new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+    const tx=new THREE.Data3DTexture(raw,F.dims[0],F.dims[1],F.dims[2]);tx.format=THREE.RedFormat;tx.type=THREE.UnsignedByteType;tx.minFilter=tx.magFilter=THREE.LinearFilter;
+    tx.wrapS=tx.wrapT=tx.wrapR=THREE.ClampToEdgeWrapping;tx.unpackAlignment=1;tx.generateMipmaps=false;tx.needsUpdate=true;
+    sdfCPU={raw,d:F.dims,v:F.vox};shadowKey='';const R=rayTracingUniforms;R.uSdf.value=tx;R.uSDim.value.set(...F.dims);R.uSVox.value=F.vox;R.uSdfOK.value=1;touch();}).catch(e=>console.warn(e));}
+function buildPre(t){ // blend the two stored skies for the current sky type and upload them as one 3D texture
+  const [GX,GY,GZ]=GDIM,P=preData,lay=GX*GY,sec=lay*GZ,out=preTex?preTex.image.data:new Uint16Array(lay*GZ*4*4),h=THREE.DataUtils.toHalfFloat,one=h(1);
+  const dec=(q,o)=>{const c=q[o]|q[o+1]<<8;return c?Math.pow(2,P.lo+(c-1)/65534*P.span):0;},sb=v=>(v>127?v-256:v)/127;
+  for(let i=0;i<P.n;i++){const id=P.idx[i],z=Math.floor(id/lay),r=id-z*lay,base=((z<GZ?z:z+GZ)*lay+r)*4,bd=base+sec*4;let L=[0,0,0],B=[0,0,0];
+    for(let s=0;s<2;s++){const w=s?t:1-t;if(w<=0)continue;const q=P.q[s],o=i*9,c=[dec(q,o),dec(q,o+2),dec(q,o+4)],lum=.2126*c[0]+.7152*c[1]+.0722*c[2];
+      for(let k=0;k<3;k++){L[k]+=w*c[k];B[k]+=w*lum*sb(q[o+6+k]);}}
+    out[base]=h(L[0]);out[base+1]=h(L[1]);out[base+2]=h(L[2]);out[base+3]=one;out[bd]=h(B[0]);out[bd+1]=h(B[1]);out[bd+2]=h(B[2]);out[bd+3]=one;}
+  if(!preTex){preTex=new THREE.Data3DTexture(out,GX,GY,GZ*4);preTex.format=THREE.RGBAFormat;preTex.type=THREE.HalfFloatType;preTex.minFilter=preTex.magFilter=THREE.LinearFilter;preTex.wrapS=preTex.wrapT=preTex.wrapR=THREE.ClampToEdgeWrapping;preTex.generateMipmaps=false;}
+  preTex.needsUpdate=true;preT=t;}
+let rayTracingRenderTarget,screenCopyRenderTarget,meterTarget,rayTracingUniforms,screenOutputUniforms,ready=false;
+let sampleCounter=0,frameCounter=1,cameraRecentlyMoving=false;
+const vec=a=>new THREE.Vector3(a[0],a[1],a[2]);
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('Could not load '+src));document.head.appendChild(s);});}
+async function init(){
+  const gl2=cv.getContext('webgl2',{antialias:true,alpha:false,stencil:true,powerPreference:'high-performance'});
+  if(!gl2){fail('This model needs WebGL 2, which this browser or device does not provide.');return;}
+  await loadScript('js/RayTracingCommon.js');
+  const blueNoiseTexture=await new Promise((ok,no)=>new THREE.TextureLoader().load('textures/BlueNoise_R_128.png',ok,undefined,()=>no(new Error('Could not load the blue-noise texture'))));
+  blueNoiseTexture.wrapS=blueNoiseTexture.wrapT=THREE.RepeatWrapping;blueNoiseTexture.flipY=false;blueNoiseTexture.minFilter=blueNoiseTexture.magFilter=THREE.NearestFilter;blueNoiseTexture.generateMipmaps=false;
+  renderer=new THREE.WebGLRenderer({canvas:cv,context:gl2});
+  renderer.autoClear=false;renderer.debug.checkShaderErrors=true;
+  renderer.debug.onShaderError=(g,p,vs,fs)=>{
+    const log=((g.getShaderInfoLog(fs)||'')+' '+(g.getProgramInfoLog(p)||'')+' '+(g.getShaderInfoLog(vs)||'')).trim().slice(0,900)||'(the driver gave no message)';
+    const src=g.getShaderSource(fs)||'';
+    // only the shader that draws the building is essential; the light solve and the reference tracer can fail and leave a usable view
+    if(src.includes('uCacheOK')){fail('The shader that draws the building did not compile on this graphics driver.\n\n'+log);return;}
+    const ref=src.includes('uOneOverSampleCounter')||S.mode==1&&bakeReady;
+    console.warn(log);
+    const w=$('#g-warn');w.style.display='block';
+    if(ref||S.mode==1){w.textContent='The ray-traced reference did not compile on this graphics driver, so the view is back in real time.\n'+log;S.mode=2;document.querySelectorAll('#g-mode button').forEach(b=>b.classList.toggle('on',b.dataset.m=='2'));}
+    else{solveOff=true;w.textContent='The background light solve did not compile on this graphics driver. The view shows direct sun and a plain sky term only.\n'+log;}
+    touch();};
+  context=renderer.getContext();
+  const rtType=context.getExtension('EXT_color_buffer_float')?THREE.FloatType:THREE.HalfFloatType;context.getExtension('EXT_color_buffer_half_float');
+  rayTracingScene=new THREE.Scene();screenCopyScene=new THREE.Scene();screenOutputScene=new THREE.Scene();meterScene=new THREE.Scene();bakeScene=new THREE.Scene();
+  {const o3={type:THREE.HalfFloatType,format:THREE.RGBAFormat,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false,stencilBuffer:false};
+   mkCache=()=>new THREE.WebGL3DRenderTarget(GDIM[0],GDIM[1],GDIM[2]*4,o3);cacheSrc=new THREE.WebGL3DRenderTarget(1,1,1,o3);cacheDst=cacheSrc;
+   for(const c of [cacheSrc]){c.texture.generateMipmaps=false;c.texture.minFilter=c.texture.magFilter=THREE.LinearFilter;c.texture.wrapS=c.texture.wrapT=c.texture.wrapR=THREE.ClampToEdgeWrapping;}}
+  orthoCamera=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+  worldCamera=new THREE.PerspectiveCamera(50,1,1,1000);worldCamera.matrixAutoUpdate=false;rayTracingScene.add(worldCamera);
+  const opt={minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,format:THREE.RGBAFormat,type:rtType,depthBuffer:false,stencilBuffer:false};
+  rayTracingRenderTarget=new THREE.WebGLRenderTarget(8,8,opt);screenCopyRenderTarget=new THREE.WebGLRenderTarget(8,8,opt);
+  rayTracingRenderTarget.texture.generateMipmaps=screenCopyRenderTarget.texture.generateMipmaps=false;
+  meterTarget=new THREE.WebGLRenderTarget(16,16,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false});
+  const tri=new THREE.BufferGeometry();tri.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
+  const u=v=>({value:v});
+  rayTracingUniforms={
+    uPreviousTexture:u(screenCopyRenderTarget.texture),uBlueNoiseTexture:u(blueNoiseTexture),uCameraMatrix:u(new THREE.Matrix4()),
+    uResolution:u(new THREE.Vector2()),uRandomVec2:u(new THREE.Vector2()),uEPS_intersect:u(0.01),uTime:u(0),uSampleCounter:u(0),uPreviousSampleCount:u(1),uFrameCounter:u(1),
+    uULen:u(1),uVLen:u(1),uApertureSize:u(0),uFocusDistance:u(100),uSceneIsDynamic:u(false),uCameraIsMoving:u(false),uUseOrthographicCamera:u(false),
+    uSun:u(new THREE.Vector3()),uSunE:u(new THREE.Vector3()),uSkyT:u(0),uSkyI:u(1),uOrthoH:u(20),
+    uMode:u(1),uView:u(0),uBounces:u(4),uLay:u(4095),uOpen:u(223),uClipN:u(0),uClipU:u(0),uClipLight:u(0),uDay:u(0),uPaper:u(0),
+    uClip:u(new Float32Array(20)),uBeams:u(0),uLamp:u(0),uExp:u(1),uBg:u(new THREE.Vector3()),uReset:u(true),
+    uCache:u(cacheSrc.texture),uGMin:u(vec(GMIN)),uGDim:u(vec(GDIM)),uVox:u(VOX),uLayer:u(0),uAlpha:u(1),uBakeN:u(0),uSunDay:u(sun.day),
+    uStarP:u(starP),uStarA:u(starA),uStarR:u(starR),
+    uC1:u(vec(C1)),uC2:u(vec(C2)),uC3:u(vec(C3)),uA1:u(vec(A1)),uU1:u(vec(U1)),uV1:u(vec(V1)),uA2:u(vec(A2)),uU2:u(vec(U2)),uV2:u(vec(V2)),uA3:u(vec(A3)),uU3:u(vec(U3)),uV3:u(vec(V3)),
+    uSc:u(slotC),uSu:u(slotU),uSv:u(slotV),uSh:u(slotH)};
+  const mk=(uniforms,fs)=>{const m=new THREE.Mesh(tri,new THREE.ShaderMaterial({uniforms,vertexShader:VS,fragmentShader:fs,depthTest:false,depthWrite:false}));m.frustumCulled=false;return m;};
+  worldCamera.add(mk(rayTracingUniforms,FS_VIEW));
+  bakeScene.add(mk(rayTracingUniforms,FS_BAKE));
+  screenCopyScene.add(mk({uRayTracedImageTexture:u(rayTracingRenderTarget.texture)},FS_COPY));
+  screenOutputUniforms={uRayTracedImageTexture:u(rayTracingRenderTarget.texture),uOneOverSampleCounter:u(1),uExp:u(1),uLuxD:u(3.5),uView:u(0),uStride:u(0),uLog:u(0),uSize:u(new THREE.Vector2())};
+  const out=mk(screenOutputUniforms,FS_OUT);screenOutputScene.add(out);
+  const met=new THREE.Mesh(tri,out.material);met.frustumCulled=false;meterScene.add(met);
+  // mesh scene: one draw call for the building, one for the glass
+  const coarse=matchMedia('(pointer:coarse)').matches,SM=coarse?2048:4096;
+  shadowRT=new THREE.WebGLRenderTarget(SM,SM,{depthBuffer:true,stencilBuffer:false});shadowRT.depthTexture=new THREE.DepthTexture(SM,SM,THREE.UnsignedIntType);
+  shadowLo=new THREE.WebGLRenderTarget(1024,1024,{depthBuffer:true,stencilBuffer:false});shadowLo.depthTexture=new THREE.DepthTexture(1024,1024,THREE.UnsignedIntType);
+  shadowRT.depthTexture.minFilter=shadowRT.depthTexture.magFilter=THREE.NearestFilter;
+  meterRT=new THREE.WebGLRenderTarget(32,32,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:true});
+  dummyTex=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);dummyTex.needsUpdate=true;
+  {const ct=concreteTexture(1024);ct.anisotropy=renderer.capabilities.getMaxAnisotropy();rayTracingUniforms.uConc=u(ct);}
+  Object.assign(rayTracingUniforms,{uRad:u(null),uRadK:u(0),uRadH:u(.9),uRadDim:u(new THREE.Vector3(1,1,1)),uVplK:u(0),uVplAmb:u([new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()]),uVplMode:u(0),uVplCount:u(0),uVplP:u(Array.from({length:40},()=>new THREE.Vector3())),uVplN:u(Array.from({length:40},()=>new THREE.Vector3(0,1,0))),uVplF:u(Array.from({length:40},()=>new THREE.Vector3())),uLuxD:screenOutputUniforms.uLuxD,uCacheOK:u(0),uCache2:u(null),uCache2K:u(0),uTapR2:u(.55),uSdfMode:u(0),uSdf:u(null),uSDim:u(new THREE.Vector3(1,1,1)),uSVox:u(.15),uSdfOK:u(0),uAO:u(.75),uWear:u(.7),uTapR:u(.55),uCacheK:u(new THREE.Vector3(1,1,1)),uInk:u(new THREE.Vector3()),uShadowMap:u(dummyTex),uShadowM:u(new THREE.Matrix4()),uPass:u(0),uFwd:u(new THREE.Vector3())});
+  meshMat=new THREE.ShaderMaterial({uniforms:rayTracingUniforms,vertexShader:VS_MESH,fragmentShader:FS_MESH,side:THREE.DoubleSide});
+  meshMat.polygonOffset=true;meshMat.polygonOffsetFactor=1;meshMat.polygonOffsetUnits=1;
+  meshScene=new THREE.Scene();const built=buildMesh();bm=new THREE.Mesh(built.g,meshMat);bm.frustumCulled=false;meshScene.add(bm);
+  lineMesh=new THREE.LineSegments(built.lg,new THREE.ShaderMaterial({uniforms:{uLay:rayTracingUniforms.uLay,uClip:rayTracingUniforms.uClip,uClipN:rayTracingUniforms.uClipN,uClipU:rayTracingUniforms.uClipU,uInk:{value:new THREE.Vector3()}},
+    vertexShader:`precision highp float;attribute float aLay;out vec3 vP;flat out int vL;void main(){vP=position;vL=int(aLay+.5);vec4 mv=modelViewMatrix*vec4(position,1.);if(projectionMatrix[3][3]>.5)mv.z+=.03;else mv.xyz*=.998;gl_Position=projectionMatrix*mv;}`,
+    fragmentShader:`precision highp float;precision highp int;in vec3 vP;flat in int vL;uniform int uLay,uClipN,uClipU;uniform vec4 uClip[5];uniform vec3 uInk;
+    void main(){if(((uLay>>vL)&1)==0)discard;if(uClipN>0){float c=uClipU==1?1e9:-1e9;for(int i=0;i<uClipN;i++){float v=dot(uClip[i].xyz,vP)-uClip[i].w;c=uClipU==1?min(c,v):max(c,v);}if(c>0.)discard;}pc_fragColor=vec4(uInk,1.);}`}));
+  lineMesh.frustumCulled=false;lineMesh.visible=false;meshScene.add(lineMesh);
+  // black outline of the section: where the triangles of the model cross each cutting plane
+  meshSrc=built.src;
+  cutMesh=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.ShaderMaterial({uniforms:{uLay:rayTracingUniforms.uLay,uClip:rayTracingUniforms.uClip,uClipN:rayTracingUniforms.uClipN,uClipU:rayTracingUniforms.uClipU,uSdf:rayTracingUniforms.uSdf,uSDim:rayTracingUniforms.uSDim,uSVox:rayTracingUniforms.uSVox,uSdfOK:rayTracingUniforms.uSdfOK,uGMin:rayTracingUniforms.uGMin},
+    vertexShader:`precision highp float;attribute float aLay,aPl;out vec3 vP;flat out int vL;flat out int vK;void main(){vP=position;vL=int(aLay+.5);vK=int(aPl+.5);vec4 mv=modelViewMatrix*vec4(position,1.);if(projectionMatrix[3][3]>.5)mv.z+=.03;else mv.xyz*=.997;gl_Position=projectionMatrix*mv;}`,
+    fragmentShader:`precision highp float;precision highp int;precision highp sampler3D;in vec3 vP;flat in int vL;flat in int vK;uniform int uLay,uClipN,uClipU;uniform vec4 uClip[5];
+    uniform sampler3D uSdf;uniform vec3 uSDim,uGMin;uniform float uSVox,uSdfOK;
+    void main(){if(((uLay>>vL)&1)==0)discard;
+      // some surfaces are modelled larger than they are and trimmed when drawn (the roof inside the shell): keep the line only where there is matter
+      if(uSdfOK>.5&&texture(uSdf,(vP-uGMin)/(uSVox*uSDim)).r*1.5-.3>.12)discard;
+      // a line on one plane is kept only where the other planes leave that plane's cut exposed
+      for(int i=0;i<uClipN;i++){if(i==vK)continue;float v=dot(uClip[i].xyz,vP)-uClip[i].w;if(uClipU==1?v<-.02:v>.02)discard;}
+      pc_fragColor=vec4(.2,.2,.21,1.);}`}));
+  cutMesh.frustumCulled=false;cutMesh.visible=false;meshScene.add(cutMesh);
+  // Lines where separate solids meet (wall on floor, bench on step) are not edges of any one mesh. They are found on screen:
+  // rebuild the surface on both sides of each pixel from the depth buffer and draw where the two sides face different ways.
+  // Pixels already carrying a black outline are left alone, so only the meetings get this lighter line.
+  edgeMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,uniforms:{uD:{value:null},uM:{value:null},uPx:{value:new THREE.Vector2()},uInvP:{value:new THREE.Matrix4()},uOr:{value:0},uCol:{value:new THREE.Vector4(.2,.2,.21,1)}},
+    vertexShader:`out vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader:`precision highp float;precision highp sampler2D;in vec2 vUv;uniform sampler2D uD,uM;uniform vec2 uPx;uniform mat4 uInvP;uniform vec4 uCol;uniform float uOr;
+    vec3 vp(vec2 q){vec4 h=uInvP*vec4(q*2.-1.,texture(uD,q).r*2.-1.,1.);return h.xyz/h.w;}
+    void main(){
+      if(texture(uD,vUv).r>=1.)discard;
+      vec2 dx=vec2(uPx.x,0.),dy=vec2(0.,uPx.y);
+      if(texture(uM,vUv).r+texture(uM,vUv+dx).r+texture(uM,vUv-dx).r+texture(uM,vUv+dy).r+texture(uM,vUv-dy).r>.2)discard;
+      vec3 c=vp(vUv),r=vp(vUv+dx),l=vp(vUv-dx),u=vp(vUv+dy),d=vp(vUv-dy);
+      // a silhouette: this pixel is clearly nearer than a neighbour (the rounded shell has no edge of its own to outline)
+      bool sil=c.z-min(min(r.z,l.z),min(u.z,d.z))>(uOr>.5?.5:.06*abs(c.z)+.06);
+      if(!sil&&dot(normalize(cross(r-c,u-c)),normalize(cross(c-l,c-d)))>.74)discard;
+      pc_fragColor=uCol;}`});
+  // Solid black wherever a cutting plane passes through matter. For each plane, count along every line of sight the surfaces
+  // of the cut model facing away minus those facing the eye: the count is above zero exactly where the plane is inside a solid,
+  // however many solids overlap there. A black sheet on the plane is then drawn through that count.
+  const capOpt={uniforms:rayTracingUniforms,vertexShader:VS_MESH,fragmentShader:FS_MESH,colorWrite:false,depthWrite:false,depthTest:false,stencilWrite:true,stencilFunc:THREE.AlwaysStencilFunc};
+  capB=new THREE.ShaderMaterial({...capOpt,side:THREE.BackSide,stencilZPass:THREE.IncrementWrapStencilOp});
+  capF=new THREE.ShaderMaterial({...capOpt,side:THREE.FrontSide,stencilZPass:THREE.DecrementWrapStencilOp});
+  capMat=new THREE.ShaderMaterial({side:THREE.DoubleSide,stencilWrite:true,stencilRef:0,stencilFunc:THREE.NotEqualStencilFunc,
+    uniforms:{uC:{value:new THREE.Vector3()},uU:{value:new THREE.Vector3()},uV:{value:new THREE.Vector3()},uK:{value:0},uMd:{value:0},uSdf:rayTracingUniforms.uSdf,uSDim:rayTracingUniforms.uSDim,uSVox:rayTracingUniforms.uSVox,uSdfOK:rayTracingUniforms.uSdfOK,uGMin:rayTracingUniforms.uGMin,uClip:rayTracingUniforms.uClip,uClipN:rayTracingUniforms.uClipN,uClipU:rayTracingUniforms.uClipU},
+    vertexShader:`uniform vec3 uC,uU,uV;out vec3 vP;void main(){vP=uC+uU*(position.x*150.)+uV*(position.y*150.);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+    fragmentShader:`precision highp float;precision highp int;precision highp sampler3D;in vec3 vP;uniform int uK,uMd,uClipN,uClipU;uniform vec4 uClip[5];
+    uniform sampler3D uSdf;uniform vec3 uSDim,uGMin;uniform float uSVox,uSdfOK;
+    void main(){for(int i=0;i<uClipN;i++){if(i==uK)continue;float v=dot(uClip[i].xyz,vP)-uClip[i].w;if(uClipU==1?v<0.:v>0.)discard;}
+      // the surface count gives crisp edges but is fooled by sheets without thickness; the distance field is blunt but never
+      // fooled. Fill where the count says solid and the field agrees there is matter nearby, and wherever the field is well inside.
+      vec3 q=(vP-uGMin)/(uSVox*uSDim);if(any(lessThan(q,vec3(.004)))||any(greaterThan(q,vec3(.996))))discard; // nothing is built outside the sampled volume
+      if(uSdfOK>.5){float d=texture(uSdf,q).r*1.5-.3;if(uMd==0?d>.1:d>-.015)discard;}else if(uMd==1)discard;
+      pc_fragColor=vec4(.012,.012,.012,1.);}`});
+  capScene=new THREE.Scene();{const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),capMat);q.frustumCulled=false;capScene.add(q);}
+  edgeScene=new THREE.Scene();{const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),edgeMat);q.frustumCulled=false;edgeScene.add(q);}
+  {const gg=new THREE.BufferGeometry(),v=[];const q=(a,b,c,d)=>v.push(...a,...b,...c,...a,...c,...d);
+   for(const [k,l] of Object.entries(WALLS)){const g=(k=='S'||k=='E')?G:-G;let a=-G;for(const [s0,s1] of [...l,[G,G]]){if(s0>a+.01){if(k=='S'||k=='N')q([a,0,g],[s0,0,g],[s0,YB,g],[a,YB,g]);else q([g,0,a],[g,0,s0],[g,YB,s0],[g,YB,a]);}a=s1;}}
+   gg.setAttribute('position',new THREE.Float32BufferAttribute(v,3));
+   glassMesh=new THREE.Mesh(gg,new THREE.MeshBasicMaterial({color:0x9fc9c6,transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide}));glassMesh.frustumCulled=false;meshScene.add(glassMesh);}
+  meshCam=new THREE.PerspectiveCamera(50,1,.15,700);meshOrtho=new THREE.OrthographicCamera(-1,1,1,-1,1,900);lightCam=new THREE.OrthographicCamera(-27,27,27,-27,1,150);
+  for(const c of [meshCam,meshOrtho])c.matrixAutoUpdate=c.matrixWorldAutoUpdate=false;
+  if(PRE)ensureLive();else{loadPre();loadSdf();}
+  ready=true;resize();requestAnimationFrame(animate);
+  if(PRE)runPre();
+  if(QS.get('sdf'))runSdf(+QS.get('sdf'));
+}
+function resize(){
+  if(!ready)return;const r=cv.getBoundingClientRect();
+  renderer.setPixelRatio(S.mode==2?Math.min(devicePixelRatio||1,2)*pxScale:S.q);renderer.setSize(Math.max(16,r.width),Math.max(16,r.height),false);
+  const w=context.drawingBufferWidth,h=context.drawingBufferHeight;
+  rayTracingUniforms.uResolution.value.set(w,h);screenOutputUniforms.uSize.value.set(w,h);
+  if(S.mode!=2||rayTracingRenderTarget.width<=16){rayTracingRenderTarget.setSize(w,h);screenCopyRenderTarget.setSize(w,h);}worldCamera.aspect=w/h;if(!quiet)touch();
+}
+// while the view moves, the picture is drawn with fewer pixels if the frame rate drops, and at full sharpness again once it rests
+function setScale(s){if(s==pxScale)return;pxScale=s;quiet=true;resize();quiet=false;}
+addEventListener('resize',resize);
+function setUniforms(){
+  const b=camBasis(),c=S.cam,R=rayTracingUniforms,tn=Math.tan(c.fov*D2R/2);
+  worldCamera.matrix.makeBasis(vec(b.r),vec(b.u),vec(b.f).negate()).setPosition(vec(b.pos));worldCamera.matrixWorld.copy(worldCamera.matrix);
+  R.uCameraMatrix.value.copy(worldCamera.matrix);R.uVLen.value=tn;R.uULen.value=tn*worldCamera.aspect;
+  const ortho=c.ortho&&c.mode=='orbit';R.uUseOrthographicCamera.value=ortho;R.uOrthoH.value=c.dist*tn*0.6;
+  R.uSun.value.set(...sun.dir);R.uSunE.value.set(...sun.E);R.uSkyT.value=S.sky;R.uSkyI.value=sun.skyI;
+  R.uView.value=S.view;R.uBounces.value=S.bounces;R.uLay.value=S.lay;R.uOpen.value=S.open;
+  const cl=R.uClip.value;let n=0;S.planes.forEach((p,i)=>{if(!p.on)return;let nn=p.n;if(i==4){const h=p.head*D2R,t=p.tilt*D2R;nn=[Math.sin(h)*Math.cos(t),Math.sin(t),-Math.cos(h)*Math.cos(t)];}
+    const s=p.flip?-1:1,d=(i==3?-p.v:p.v);cl.set([nn[0]*s,nn[1]*s,nn[2]*s,d*s],n*4);n++;});
+  R.uClipN.value=n;R.uClipU.value=S.union?1:0;R.uClipLight.value=S.clipLight?1:0;R.uDay.value=S.day?1:0;
+  const dk=document.documentElement.dataset.theme=='dark';R.uBg.value.set(...(dk?[.07,.075,.08]:[1,1,1]));R.uPaper.value=1;
+  R.uBeams.value=S.beams?0.02:0;R.uLamp.value=S.lamp?0.5:0;R.uExp.value=S.exp;
+}
+let lastT=performance.now(),playAcc=0,expT=0;const MAXSPP={0:8,1:2000,2:12};
+// the stored light is read through a wide footprint while it is still noisy, and a tighter one as the solve converges
+const tapR=()=>PRE?1.4*VOX:VOX*(1.1-.3*Math.max(0,Math.min(1,(bakeN-30)/Math.max(1,BAKE_MAX-30)))); // taps no farther apart than the probes, so their footprints overlap into one smooth patch
+// offline use only (?pre=N): solve the sky light with the sun down and hand the store out layer by layer
+function runPre(){
+  window.__stop=true;
+  const go=()=>{if(!bakeReady){setTimeout(go,200);return;}
+    S.man=true;S.alt=-20;S.sky=+QS.get('sky')||0;updateSun();sun.skyI=1;sun.E=[0,0,0];setUniforms();
+    const step=()=>{const t0=performance.now();while(performance.now()-t0<500&&bakeN<PRE)bakeSome(30);window.__preN=bakeN+bakeLayer/(GDIM[2]*4);if(bakeN<PRE)setTimeout(step,0);else window.__preDone=true;};step();};go();
+  window.__preDims=[...GDIM,VOX];
+  window.__preLayer=L=>{const gl=renderer.getContext(),tex=renderer.properties.get(cacheSrc.texture).__webglTexture,fb=gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTextureLayer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,tex,0,L);
+    const a=new Float32Array(GDIM[0]*GDIM[1]*4);gl.readPixels(0,0,GDIM[0],GDIM[1],gl.RGBA,gl.FLOAT,a);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(fb);renderer.resetState();
+    const b=new Uint8Array(a.buffer);let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(s);};
+}
+// offline use only (?sdf=voxel): sample the scene's distance field on a fine lattice and hand it out layer by layer, 8 bits per sample
+function runSdf(v){
+  window.__stop=true;ensureLive();const SD=[Math.round(37.2/v),Math.round(34.5/v),Math.round(30/v)];window.__sdfDims=[...SD,v];
+  const go=()=>{if(!bakeReady){setTimeout(go,200);return;}
+    const R=rayTracingUniforms;setUniforms();R.uSdfMode.value=1;R.uVox.value=v;R.uGDim.value.set(...SD);
+    const rt=new THREE.WebGLRenderTarget(SD[0],SD[1],{type:THREE.FloatType,format:THREE.RGBAFormat,depthBuffer:false,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
+    const buf=new Float32Array(SD[0]*SD[1]*4);
+    window.__sdfLayer=L=>{R.uLayer.value=L;renderer.setRenderTarget(rt);renderer.render(bakeScene,orthoCamera);renderer.readRenderTargetPixels(rt,0,0,SD[0],SD[1],buf);renderer.setRenderTarget(null);
+      const b=new Uint8Array(SD[0]*SD[1]);for(let i=0;i<b.length;i++)b[i]=Math.max(0,Math.min(255,Math.round((buf[i*4]+.3)/1.5*255)));
+      let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(s);};
+    window.__sdfReady=true;};go();
+}
+function bakeSome(n){ // solve a few layers of the light store per frame; swap the two stores when a pass is complete
+  const R=rayTracingUniforms,tot=GDIM[2]*(sunOnlyBake?2:4);R.uCache.value=cacheSrc.texture;R.uBakeN.value=bakeN; // the sun-only trace covers the rooms; outdoors keeps the stored light
+ R.uAlpha.value=1/(bakeN+1);R.uTapR.value=tapR();
+  const sI=R.uSkyI.value;if(sunOnlyBake)R.uSkyI.value=0;R.uVplMode.value=PRE?0:1; // the sky is already in the stored files: solve only what the sun adds
+  for(let k=0;k<n&&bakeLayer<tot;k++,bakeLayer++){R.uLayer.value=bakeLayer;renderer.setRenderTarget(cacheDst,bakeLayer);renderer.render(bakeScene,orthoCamera);}
+  R.uSkyI.value=sI;R.uVplMode.value=0;
+  if(bakeLayer>=tot){bakeLayer=0;const s=cacheSrc;cacheSrc=cacheDst;cacheDst=s;R.uCache.value=cacheSrc.texture;bakeN++;return true;}
+  return false;
+}
+function buildCuts(){ // intersect every triangle with every active plane; a few milliseconds, done only when a plane moves
+  const R=rayTracingUniforms,cl=R.uClip.value,n=R.uClipN.value,{P,I,L}=meshSrc,out=[],lay=[],pl=[],nv=P.length/3,d=new Float32Array(nv);
+  for(let k=0;k<n;k++){const a=cl[k*4],b=cl[k*4+1],c=cl[k*4+2],w=cl[k*4+3];
+    for(let i=0;i<nv;i++)d[i]=a*P[i*3]+b*P[i*3+1]+c*P[i*3+2]-w;
+    for(let t=0;t<I.length;t+=3){const i0=I[t],i1=I[t+1],i2=I[t+2],s0=d[i0]>0,s1=d[i1]>0,s2=d[i2]>0;if(s0==s1&&s1==s2)continue;
+      const e=(u,v)=>{const f=d[u]/(d[u]-d[v]);out.push(P[u*3]+(P[v*3]-P[u*3])*f,P[u*3+1]+(P[v*3+1]-P[u*3+1])*f,P[u*3+2]+(P[v*3+2]-P[u*3+2])*f);lay.push(L[i0]);pl.push(k);};
+      if(s0!=s1)e(i0,i1);if(s1!=s2)e(i1,i2);if(s2!=s0)e(i2,i0);}}
+  const g=cutMesh.geometry;g.setAttribute('position',new THREE.Float32BufferAttribute(out,3));g.setAttribute('aLay',new THREE.Float32BufferAttribute(lay,1));g.setAttribute('aPl',new THREE.Float32BufferAttribute(pl,1));
+}
+function renderMesh(now){
+  const R=rayTracingUniforms,c=S.cam,b=camBasis(),ortho=c.ortho&&c.mode=='orbit';
+  setUniforms();
+  // sun shadow map, redrawn only when the sun or an opening changes
+  const sk=[sun.dir.map(v=>v.toFixed(4)),S.open,S.clipLight?JSON.stringify(S.planes)+S.union:''].join('|');
+  // While the sun is being dragged the shadows are drawn into a small map, every frame, and nothing is read back from the
+  // card; a quarter of a second after it stops, the full-size map is drawn once and the sun patches are listed for the trace.
+  const drawShadow=rt=>{R.uShadowMap.value=dummyTex;R.uPass.value=1;glassMesh.visible=false;lineMesh.visible=false;cutMesh.visible=false;
+    renderer.setRenderTarget(rt);renderer.clear();renderer.render(meshScene,lightCam);R.uShadowMap.value=rt.depthTexture;};
+  if(sk!=shadowKey&&sun.alt>-0.3){const first=shadowKey=='';shadowKey=sk;
+    const ctr=new THREE.Vector3(-3,16,0);lightCam.position.copy(ctr).addScaledVector(vec(sun.dir),75);lightCam.up.set(0,1,.001);lightCam.lookAt(ctr);lightCam.updateMatrixWorld(true);
+    R.uShadowM.value.multiplyMatrices(lightCam.projectionMatrix,lightCam.matrixWorldInverse);
+    if(first){drawShadow(shadowRT);buildVpl();shadowFullAt=0;}else{drawShadow(shadowLo);shadowFullAt=now+260;if(now-vplT>180){vplT=now;buildVpl(shadowLo);}}} // while dragging, the sun patches are re-listed five times a second from the small map
+  else if(shadowFullAt&&now>shadowFullAt){shadowFullAt=0;drawShadow(shadowRT);buildVpl();}
+  const cam=ortho?meshOrtho:meshCam,tn=Math.tan(c.fov*D2R/2),asp=worldCamera.aspect;
+  if(ortho){const h=c.dist*tn*0.6;cam.left=-h*asp;cam.right=h*asp;cam.top=h;cam.bottom=-h;}else{cam.fov=c.fov;cam.aspect=asp;}
+  cam.updateProjectionMatrix();
+  cam.matrix.makeBasis(vec(b.r),vec(b.u),vec(b.f).negate()).setPosition(vec(b.pos));cam.matrixWorld.copy(cam.matrix);cam.matrixWorldInverse.copy(cam.matrix).invert();
+  R.uFwd.value.set(...b.f);
+  glassMesh.visible=!!(S.lay>>8&1)&&S.view<2&&!S.planes.some(p=>p.on);lineMesh.visible=true;
+  {const ck=R.uClipN.value+'|'+Array.from(R.uClip.value).slice(0,R.uClipN.value*4).map(v=>v.toFixed(3)).join();if(ck!=cutKey){cutKey=ck;buildCuts();expForce=performance.now()+1800;}} // a new section re-meters the exposure
+  {const dk0=document.documentElement.dataset.theme=='dark';R.uInk.value.set(...(dk0?[.93,.92,.9]:[.07,.07,.08]));}
+  if(S.auto&&S.view<2&&now-expT>200&&expFree(now)){expT=now;
+    R.uPass.value=2;const gv=glassMesh.visible;glassMesh.visible=false;lineMesh.visible=false;cutMesh.visible=false;renderer.setRenderTarget(meterRT);renderer.setClearColor(0x000000,1);renderer.clear();renderer.render(meshScene,cam);glassMesh.visible=gv;
+    const px=new Uint8Array(4096);renderer.readRenderTargetPixels(meterRT,0,0,32,32,px);
+    // with a section on, the picture is of the inside: meter the indoor points only (all of them if hardly any is in view)
+    let v=[];const cut=R.uClipN.value>0;for(let i=0;i<4096;i+=4)if(px[i+1]>127&&(!cut||px[i+2]>127))v.push(px[i]);
+    if(cut&&v.length<12){v=[];for(let i=0;i<4096;i+=4)if(px[i+1]>127)v.push(px[i]);}v.sort((x,y)=>x-y);
+    if(v.length>=12){const i0=Math.floor(v.length*.2),i1=Math.max(i0+1,Math.floor(v.length*.97));let m=0;for(let i=i0;i<i1;i++)m+=v[i];m=m/(i1-i0)/255*28-14;
+      const target=Math.max(-7,Math.min(11,Math.log2(cut?Math.max(keyFor(m),.17):keyFor(m))-m));if(Math.abs(target-S.ev)>.03)lastChange=Math.max(lastChange,now-900);S.ev+=(target-S.ev)*0.3;S.exp=Math.pow(2,S.ev);
+      syncExp();R.uExp.value=S.exp;}}
+  R.uPass.value=0;const dk=document.documentElement.dataset.theme=='dark';
+  // 1. depth of the scene and a mask of the outlines  2. the picture  3. lighter lines where solids meet  4. black outlines and section line
+  const W=context.drawingBufferWidth,H=context.drawingBufferHeight,gv=glassMesh.visible,LU=lineMesh.material.uniforms.uInk.value;
+  if(!edgeRT||edgeRT.width!=W||edgeRT.height!=H){if(edgeRT)edgeRT.dispose();edgeRT=new THREE.WebGLRenderTarget(W,H,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthTexture:new THREE.DepthTexture(W,H,THREE.UnsignedIntType)});}
+  R.uPass.value=3;glassMesh.visible=false;cutMesh.visible=false;lineMesh.visible=true;LU.set(1,1,1);
+  renderer.setRenderTarget(edgeRT);renderer.setClearColor(0x000000,1);renderer.clear();renderer.render(meshScene,cam);
+  R.uPass.value=0;glassMesh.visible=gv;lineMesh.visible=false;
+  renderer.setRenderTarget(null);renderer.setClearColor(dk?0x121314:0xffffff,1);renderer.clear();
+  R.uPass.value=3;meshMat.colorWrite=false;glassMesh.visible=false;renderer.render(meshScene,cam);   // depth only
+  R.uPass.value=0;meshMat.colorWrite=true;meshMat.depthWrite=false;glassMesh.visible=gv;renderer.render(meshScene,cam);meshMat.depthWrite=true; // colour, hidden surfaces rejected before shading
+  edgeMat.uniforms.uD.value=edgeRT.depthTexture;edgeMat.uniforms.uM.value=edgeRT.texture;edgeMat.uniforms.uPx.value.set(1/W,1/H);edgeMat.uniforms.uInvP.value.copy(cam.projectionMatrixInverse);edgeMat.uniforms.uOr.value=ortho?1:0;
+  renderer.render(edgeScene,cam);
+  {const n=R.uClipN.value;if(n>0){const cl=R.uClip.value,sv=cl.slice(),un=R.uClipU.value;glassMesh.visible=false;lineMesh.visible=false;cutMesh.visible=false;
+    for(let i=0;i<n;i++){
+      renderer.clearStencil();R.uPass.value=3;R.uClipN.value=1;R.uClipU.value=0;cl.set(sv.subarray(i*4,i*4+4),0);
+      bm.material=capB;renderer.render(meshScene,cam);bm.material=capF;renderer.render(meshScene,cam);
+      cl.set(sv);R.uClipN.value=n;R.uClipU.value=un;R.uPass.value=0;
+      const nn=new THREE.Vector3(sv[i*4],sv[i*4+1],sv[i*4+2]),uu=new THREE.Vector3().crossVectors(nn,Math.abs(nn.y)<.9?new THREE.Vector3(0,1,0):new THREE.Vector3(1,0,0)).normalize();
+      capMat.uniforms.uC.value.copy(nn).multiplyScalar(sv[i*4+3]);capMat.uniforms.uU.value.copy(uu);capMat.uniforms.uV.value.crossVectors(nn,uu);capMat.uniforms.uK.value=i;
+      capMat.uniforms.uMd.value=0;capMat.stencilFunc=THREE.NotEqualStencilFunc;renderer.render(capScene,cam);
+      if(S.lay==3071){capMat.uniforms.uMd.value=1;capMat.stencilFunc=THREE.AlwaysStencilFunc;renderer.render(capScene,cam);}}
+    bm.material=meshMat;}}
+  bm.visible=false;glassMesh.visible=false;lineMesh.visible=true;cutMesh.visible=R.uClipN.value>0; // the outline of every solid is drawn in black in all display modes
+  if(S.view==6&&dk)LU.set(.93,.92,.9);else LU.set(.2,.2,.21);
+  renderer.render(meshScene,cam);bm.visible=true;glassMesh.visible=gv;
+}
+// Automatic exposure re-meters when the view changes, not when the light does: moving the sun or the hour with a fixed view
+// keeps the exposure where it was, so the room is seen to brighten and darken, as with a locked camera.
+const expFree=now=>now<expForce||camMoveT>=sunChangeT;
+function animate(now){
+  requestAnimationFrame(animate);
+  {const c=S.cam,k=c.mode+c.yaw.toFixed(2)+c.pitch.toFixed(2)+c.dist.toFixed(2)+c.fov+c.ortho+c.pos.map(v=>v.toFixed(2))+c.tgt.map(v=>v.toFixed(2))+S.view;if(k!=camKey){camKey=k;camMoveT=performance.now();}}
+  if(document.hidden||window.__stop||window.__err)return;
+  const dt=Math.min(.1,(now-lastT)/1000);lastT=now;
+  walkStep(dt);
+  if(S.play&&!S.man){playAcc+=dt;if(playAcc>.05){const sp=+$('#p-speed').value;
+    if($('#p-what').value=='time'){S.min=((S.min+S.play*sp*playAcc)%1440+1440)%1440;}
+    else{const y=+S.date.slice(0,4);let d=Math.round((Date.parse(S.date)-Date.UTC(y,0,0))/864e5)+S.play*Math.max(1,Math.round(sp*playAcc/2));d=((d-1)%365+365)%365+1;S.date=new Date(Date.UTC(y,0,d)).toISOString().slice(0,10);}
+    playAcc=0;updateSun();}}
+  // sample bookkeeping as in the renderer's animate(): any change counts as the camera moving
+  const cameraIsMoving=dirty||now-lastChange<160||S.play!=0;dirty=false;
+  const mode=S.mode==1?(cameraIsMoving?0:1):2;
+  // the stored light depends only on the sun, the sky and the openings: it is rebuilt when one of those changes, never when the view does
+  const key=[sun.dir.map(v=>v.toFixed(4)),sun.E.map(v=>v.toFixed(3)),S.sky,sun.skyI.toFixed(3),S.open,S.view==1,S.clipLight?JSON.stringify(S.planes)+S.union:''].join('|');
+  if(key!=lightKey){lightKey=key;bakeN=Math.min(bakeN,3);}
+  const live=wantLive();
+  const usePre=!live&&preData!=null;if(usePre&&preT!=Math.min(S.sky,1))buildPre(Math.min(S.sky,1));
+  // With the stored sky light, the only thing left to trace is what the sun adds: its patches and their bounces. That solve is
+  // restarted when the sun moves, and only then; moving the camera, the exposure or the display mode never restarts it.
+  const sunOn=S.sunTrace&&sun.alt>0&&sun.E[0]+sun.E[1]+sun.E[2]>0,sk=sun.dir.map(v=>v.toFixed(4)).join()+'|'+sun.E.map(v=>v.toFixed(3)).join();
+  // the heavy solver is prepared only when it is going to be used, and never in the first seconds of the page
+  if(S.mode==2&&(live||(usePre&&sunOn))&&now>2500)ensureLive();
+  if(wasLive!==live){wasLive=live;bakeN=0;bakeLayer=0;sunKey='';
+    if(liveAsked&&!live){renderer.setClearColor(0x000000,0);for(const rt of [cacheSrc,cacheDst])for(let L=GDIM[2]*2;L<GDIM[2]*4;L++){renderer.setRenderTarget(rt,L);renderer.clear();}renderer.setRenderTarget(null);}}
+  if(usePre&&sk!=sunKey){sunKey=sk;sunT=now;bakeN=0;bakeLayer=0;}
+  sunOnlyBake=usePre;const BM=usePre?Math.min(BAKE_MAX,48):BAKE_MAX;bakeGoal=BM; // the sun's addition is nearly exact from listed sources: 48 passes are enough
+  const baking=S.mode==2&&liveAsked&&bakeN<BM&&bakeReady&&!solveOff&&(live||(usePre&&sunOn&&now-sunT>500));
+  const bindLight=()=>{const R=rayTracingUniforms;if(usePre){R.uCache.value=preTex;R.uCacheOK.value=1;R.uTapR.value=0;R.uCacheK.value.setScalar(sun.skyI);
+      R.uCache2.value=cacheSrc.texture;R.uCache2K.value=sunOn&&!solveOff&&liveAsked?(QS.get('sunk')?1:Math.max(0,Math.min(1,(bakeN-6)/12))):0;{const f=RAD.done?Math.min(1,(now-RAD.fadeT)/350):0,on=(sun.alt>0?1:0)*(1-R.uCache2K.value);R.uRadK.value=on*f;R.uVplK.value=on*(1-f);}R.uTapR2.value=tapR();}
+    else{R.uCache.value=cacheSrc.texture;R.uCacheOK.value=live&&bakeN>0?1:0;R.uTapR.value=tapR();R.uCacheK.value.setScalar(1);R.uCache2K.value=0;R.uVplK.value=0;R.uRadK.value=0;}};
+  bindLight();
+  if(S.mode==2){
+    // real-time path: the mesh is drawn only when something changed; the light store is refined a few layers at a time
+    const raw=now-lastFrameT;lastFrameT=now;
+    if(RAD.job&&usePre){if(RAD.job.next().done){RAD.job=null;touch();}}
+    if(cameraIsMoving){emaF+=(Math.min(raw,100)-emaF)*.15;
+      if(emaF>26&&moveScale>.5){moveScale=moveScale>.8?.8:moveScale>.65?.65:.5;emaF=18;}else if(emaF<12.5&&moveScale<1){moveScale=moveScale<.65?.65:moveScale<.8?.8:1;emaF=18;}
+      setScale(moveScale);}
+    else if(now-lastChange>320)setScale(1);
+    // The solver takes a small, self-limiting share of each frame, so the rest of the computer stays responsive: a few lattice
+    // layers per frame, fewer as soon as frames slow down. If frames stay very slow the sun trace switches itself off.
+    if(baking&&!cameraIsMoving){setUniforms();const top=live?32:10;
+      if(raw>34)layersPerFrame=Math.max(1,layersPerFrame>>1);else if(raw<21&&layersPerFrame<top)layersPerFrame+=1;layersPerFrame=Math.min(layersPerFrame,top);
+      slowN=raw>160?slowN+1:Math.max(0,slowN-1);
+      if(slowN>10&&usePre){S.sunTrace=false;slowN=0;$('#g-suntrace').checked=false;const w=$('#g-warn');w.style.display='block';w.textContent='The sun trace was slowing this computer down and has been switched off. The view keeps the stored sky light and the direct sun. It can be switched back on under Light.';}
+      else{bakeSome(layersPerFrame);bindLight();}}
+    // while only the background trace is running the picture changes slowly: four redraws a second leave the card free for the trace
+    if(cameraIsMoving||now-lastChange<1200||((baking||RAD.job||(live&&!bakeReady&&!solveOff)||(!live&&!preData)||(usePre&&sunOn&&liveAsked&&bakeN<BM&&!solveOff))&&now-lastDraw>250)){renderMesh(now);lastDraw=now;}
+    $('#r-spp').textContent=usePre?(!sunOn||solveOff?(sun.alt<=0?'stored sky light · ready':(RAD.job?'stored sky light · solving the sun radiosity '+Math.round(RAD.prog*100)+'%':RAD.done?'stored sky light + sun radiosity · ready':'stored sky light + sun bounce (quick) · ready')+sunInfo):!bakeReady?'stored sky light · preparing the sun trace…':!liveAsked?'stored sky light · ready':baking||bakeN<BM?'stored sky light · tracing the sun '+Math.round(100*(bakeN+bakeLayer/(GDIM[2]*2))/BM)+'%':'stored sky light + traced sun · ready'):!live?'loading the stored light…':solveOff?'sun and plain sky only · see Light':!bakeReady?'preparing the live solve…':baking?'solving · '+Math.round(100*(bakeN+bakeLayer/(GDIM[2]*4))/BAKE_MAX)+'%':'live solve · ready';
+    const cb=camBasis(),hd0=Math.atan2(cb.f[0],-cb.f[2])/D2R+S.rot;$('#needle').setAttribute('transform','rotate('+(-hd0)+')');
+    return;
+  }
+  let draw=true,reset=false;
+  if(!cameraIsMoving&&!baking){
+    if(cameraRecentlyMoving||sampleCounter==0){reset=true;sampleCounter=1;frameCounter+=1;}
+    else if(sampleCounter<MAXSPP[mode]){sampleCounter+=1;frameCounter+=1;}else draw=false;
+    cameraRecentlyMoving=false;}
+  else{frameCounter+=1;reset=true;cameraRecentlyMoving=true;sampleCounter=1;}
+  rayTracingUniforms.uReset.value=reset;
+  const R=rayTracingUniforms;
+  if(draw){
+    setUniforms();R.uMode.value=mode;
+    R.uCameraIsMoving.value=cameraIsMoving;R.uSampleCounter.value=sampleCounter;R.uFrameCounter.value=frameCounter;R.uRandomVec2.value.set(Math.random(),Math.random());
+    renderer.setRenderTarget(rayTracingRenderTarget);renderer.render(rayTracingScene,worldCamera);
+    renderer.setRenderTarget(screenCopyRenderTarget);renderer.render(screenCopyScene,orthoCamera);
+  }
+  const O=screenOutputUniforms;O.uOneOverSampleCounter.value=1/Math.max(sampleCounter,1);O.uView.value=S.view;O.uExp.value=S.exp;
+  if(S.auto&&S.view<2&&now-expT>250&&expFree(now)){expT=now;
+    O.uLog.value=1;renderer.setRenderTarget(meterTarget);renderer.render(meterScene,orthoCamera);O.uLog.value=0;
+    const px=new Uint8Array(1024);renderer.readRenderTargetPixels(meterTarget,0,0,16,16,px);
+    const v=[];for(let i=0;i<1024;i+=4)if(px[i+1]>127)v.push(px[i]);v.sort((a,b)=>a-b);
+    if(v.length>=12){const i0=Math.floor(v.length*.15),i1=Math.max(i0+1,Math.floor(v.length*.95));let m=0;for(let i=i0;i<i1;i++)m+=v[i];m=m/(i1-i0)/255*28-14;
+      const target=Math.max(-7,Math.min(11,Math.log2(keyFor(m)*.8)-m));S.ev+=(target-S.ev)*0.35;S.exp=Math.pow(2,S.ev);
+      syncExp();O.uExp.value=S.exp;}
+  }
+  const inner=S.cam.mode=='walk'||S.planes.some(p=>p.on);
+  O.uStride.value=mode==1&&S.den&&S.view!=2&&S.view!=3&&S.view!=4?(inner?(sampleCounter<24?3:sampleCounter<120?2:sampleCounter<600?1:0):(sampleCounter<6?1:0)):0;
+  renderer.setRenderTarget(null);renderer.render(screenOutputScene,orthoCamera);
+  $('#r-spp').textContent=mode==1?'reference · '+sampleCounter+' samples':mode==0?'fast preview':baking?'solving · '+Math.round(100*bakeN/BAKE_MAX)+'%':'stored · ready';
+  const b=camBasis(),hd=Math.atan2(b.f[0],-b.f[2])/D2R+S.rot;$('#needle').setAttribute('transform','rotate('+(-hd)+')');
+}
+window.SP={S,setView,cutPreset,updateSun,touch,get frame(){const done=bakeN>=bakeGoal;return S.mode==2?((wantLive()?done:preTex!=null&&!RAD.job&&(sun.alt<=0||solveOff||!S.sunTrace||done))?99:0):sampleCounter;}};
+updateSun();
+init().catch(e=>fail('The viewer could not start.\n\n'+e.message));
+</script>
+<style>
+#miaws-cinta{position:fixed;left:16px;bottom:16px;z-index:2147483000;display:flex;align-items:center;
+  gap:10px;background:rgba(17,17,17,.92);color:#FFFFFF;border-radius:999px;padding:9px 9px 9px 16px;
+  font:400 13px/1 ui-sans-serif,-apple-system,"Helvetica Neue",sans-serif;
+  box-shadow:0 6px 24px rgba(0,0,0,.28);backdrop-filter:blur(8px)}
+#miaws-cinta b{font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:11px}
+#miaws-cinta span{color:#9A9A9A}
+#miaws-cinta a{background:#E50DE5;color:#0A0A0A;text-decoration:none;font-weight:700;
+  border-radius:999px;padding:8px 15px;white-space:nowrap}
+#miaws-cinta a:hover{filter:brightness(1.08)}
+@media (max-width:620px){#miaws-cinta span{display:none}#miaws-cinta{left:10px;bottom:10px}}
+@media (max-width:760px){#miaws-cinta{left:auto;right:12px;bottom:auto;top:96px}}</style>
+<div id="miaws-cinta"><b>miaws</b><span>Foundations &middot; ETSAM UPM</span><a href="https://miaws.com/apply" target="_blank" rel="noopener">Apply</a></div>
+</body>
+</html>
