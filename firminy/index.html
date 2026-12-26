@@ -12,7 +12,7 @@
 <style>
 /* Layout idea: the screen is a drawing sheet in the manner of Enric Miralles. Ink hairlines on paper, no fills, no shadows; controls are annotations hung on leader lines, sliders are ruled scales. */
 :root{
-  --cur:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15'%3E%3Cpath d='M7.5 1v5M7.5 9v5M1 7.5h5M9 7.5h5' stroke='%23fff' stroke-width='2.4' stroke-linecap='square'/%3E%3Cpath d='M7.5 1v5M7.5 9v5M1 7.5h5M9 7.5h5' stroke='%23000' stroke-width='1'/%3E%3C/svg%3E") 7 7,crosshair; --sheet:#ffffff; --bgv:#ffffff; --text:#ffffff; --mute:#ffffff; --ink:#111213; --line:#11121366; --line2:#111213; --paper:#3a3b3d59; --halo:#000;
+  --cur:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15'%3E%3Cpath d='M7.5 1v5M7.5 9v5M1 7.5h5M9 7.5h5' stroke='%23fff' stroke-width='2.4' stroke-linecap='square'/%3E%3Cpath d='M7.5 1v5M7.5 9v5M1 7.5h5M9 7.5h5' stroke='%23000' stroke-width='1'/%3E%3C/svg%3E") 7 7,crosshair; --sheet:#ffffff; --bgv:#ffffff; --text:#111213; --mute:#111213; --ink:#111213; --line:#11121366; --line2:#111213; --paper:#3a3b3d59; --halo:#000;
   --ol:none;
   --yellow:#e0a800; --red:#cf3b27; --blue:#2f62c4; --green:#2f8a55;
   --body:"Jost","Avenir Next","Century Gothic",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace; --hand:"Reenie Beanie","Bradley Hand",cursive;
@@ -25,9 +25,9 @@
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--bgv);color:var(--text);-webkit-text-stroke:.75px #000;paint-order:stroke fill;font:400 13.5px/1.5 var(--body);overflow:hidden;-webkit-font-smoothing:antialiased}
+body{background:var(--bgv);color:var(--text);font:400 13.5px/1.5 var(--body);overflow:hidden;-webkit-font-smoothing:antialiased}
 button,select,input,output{font:inherit;color:inherit}
-option{color:#111;background:#fff;-webkit-text-stroke:0}
+option{color:#111;background:#fff}
 :focus-visible{outline:1px dashed var(--ink);outline-offset:3px}
 .glass{background:none;border:0}
 .halo{text-shadow:var(--ol)}
@@ -41,7 +41,7 @@ option{color:#111;background:#fff;-webkit-text-stroke:0}
 *{cursor:var(--cur)!important} /* one small pointer everywhere: black on the light sheet, white on the dark one */
 #sheet{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:var(--ink)}
 #sheet *{vector-effect:non-scaling-stroke;fill:none;stroke:currentColor;stroke-width:.6}
-#sheet text{fill:#fff;stroke:#000;stroke-width:.5px;paint-order:stroke;font:400 9px var(--mono);letter-spacing:.08em}
+#sheet text{fill:var(--text);font:400 9px var(--mono);letter-spacing:.08em}
 #sheet .h{font:20px var(--hand);letter-spacing:0}
 #title{position:absolute;left:38px;top:30px;pointer-events:none}
 #title h1{font:400 12.5px/1.7 var(--body);letter-spacing:.46em;margin:0;text-transform:uppercase}
@@ -143,6 +143,7 @@ a{color:var(--text);text-decoration-color:var(--line);text-underline-offset:3px}
   <button role="tab" data-t="light">Light</button>
   <button role="tab" data-t="src">Sources</button>
   <button id="lux" aria-pressed="false" title="Show the light falling on every surface as colours, in lux">Lux</button>
+  <button id="rays" aria-pressed="false" title="Draw the paths the light takes inside: sun rays, their bounces and the radiosity links">Rays</button>
   <span class="sep"></span>
   <button id="theme" aria-label="Switch between light and dark interface">Dark</button>
 </nav>
@@ -280,6 +281,25 @@ a{color:var(--text);text-decoration-color:var(--line);text-underline-offset:3px}
 #dock{border-bottom:0!important}#read dt{background:none!important}
 #luxbar{position:absolute;right:38px;top:38%;transform:translateY(-50%);display:none;flex-direction:column;align-items:flex-end;gap:9px;font:400 9px var(--mono);letter-spacing:.12em;text-transform:uppercase;text-align:right}
 #luxbar.on{display:flex}
+#raybox{position:absolute;left:38px;top:146px;width:188px;display:none;flex-direction:column;gap:3px;font:400 9px/1.4 var(--mono);letter-spacing:.04em;pointer-events:none}
+#raybox.on{display:flex}
+#raybox .t{letter-spacing:.2em;text-transform:uppercase;margin-bottom:2px}
+#raybox .r{pointer-events:auto;display:grid;grid-template-columns:20px 1fr auto;column-gap:8px;align-items:baseline;text-align:left;border:0;background:none;padding:0;font:inherit;letter-spacing:inherit;color:inherit;cursor:pointer}
+#raybox .r i{display:block;border-top:2px solid var(--c);transform:translateY(-3px)}
+#raybox .r i.gr{border:0;height:4px;transform:translateY(-1px);background:linear-gradient(90deg,#3b5fd0,#27c4c0,#b8e03c,#f2a524,#c9251b)}
+#raybox .r b{font-weight:400;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+#raybox .r em{font-style:normal;font-variant-numeric:tabular-nums;text-align:right}
+#raybox .r[aria-pressed=false]{opacity:.35}
+#raybox.mono .r[data-g] i{border-top-color:var(--text)}#raybox.mono .r[data-g="1"] i{opacity:.8}#raybox.mono .r[data-g="2"] i{opacity:.6}#raybox.mono .r[data-g="3"] i{opacity:.4}#raybox.mono .r[data-g="4"] i{border-top-style:dotted}
+#raybox .c{pointer-events:auto;display:grid;grid-template-columns:74px 1fr 22px;column-gap:8px;align-items:center;letter-spacing:.14em;text-transform:uppercase}
+#raybox .c:first-of-type{margin-top:5px}
+#raybox .c input{width:100%;height:16px}
+#raybox .c input::-webkit-slider-runnable-track{height:16px}#raybox .c input::-webkit-slider-thumb{height:16px}#raybox .c input::-moz-range-thumb{height:16px}
+#raybox .c output{text-align:right;font-variant-numeric:tabular-nums}
+#raybox .b{display:flex;gap:16px;margin-top:5px}
+#raybox .b button{pointer-events:auto;border:0;background:none;padding:2px 0;font:400 9px/1.4 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:inherit;cursor:pointer;border-bottom:1px solid var(--ink)}
+#raybox p{margin:5px 0 0;letter-spacing:.02em}
+@media (max-width:760px){#raybox{left:16px;top:118px}}
 #luxbar .s{position:relative;height:230px;width:74px}
 #luxbar .g{position:absolute;right:0;top:0;bottom:0;width:9px;border:1px solid var(--ink);background:linear-gradient(0deg,#30123b,#4662d7,#36aaf9,#1ae4b6,#72fe5e,#c8ef34,#faba39,#f66b19,#ca2a04,#7a0403)}
 #luxbar .tk span{position:absolute;right:15px;transform:translateY(50%);font-size:10px;letter-spacing:.03em;text-transform:none;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -289,13 +309,13 @@ a{color:var(--text);text-decoration-color:var(--line);text-underline-offset:3px}
 #dials{position:absolute;right:34px;bottom:112px;width:150px;height:76px;overflow:visible;touch-action:none;color:var(--ink)}
 #dials *{fill:none;stroke:currentColor;stroke-width:.8;vector-effect:non-scaling-stroke}
 #dials .hit{stroke:none;fill:transparent;pointer-events:all;cursor:pointer}
-#dials .sun{fill:#fff;stroke:#000;stroke-width:1;cursor:grab;pointer-events:none}
-#dials text{fill:#fff;stroke:#000;stroke-width:.5px;paint-order:stroke;font:400 8px var(--mono);letter-spacing:.08em}
+#dials .sun{fill:var(--bgv);stroke:var(--ink);stroke-width:1;cursor:grab;pointer-events:none}
+#dials text{fill:var(--text);font:400 8px var(--mono);letter-spacing:.08em}
 body.walk #dials{bottom:196px}
 @media (max-width:760px){#dials{display:none}}
 #compass{position:absolute;right:38px;bottom:30px;width:74px;height:74px;pointer-events:none;color:var(--ink);overflow:visible}
 #compass *{fill:none;stroke:currentColor;stroke-width:.7;vector-effect:non-scaling-stroke}
-#compass text{fill:#fff;stroke:#000;stroke-width:.5px;paint-order:stroke;font:22px var(--hand)}
+#compass text{fill:var(--text);font:22px var(--hand)}
 #pad{position:absolute;right:38px;bottom:120px;display:none;grid-template-columns:repeat(3,30px);gap:2px}
 #pad button{height:30px;border:1px solid var(--line)!important;background:var(--paper)!important;cursor:pointer;color:var(--text);font-size:10px}
 body.walk #pad{display:grid}
@@ -323,6 +343,20 @@ body.walk #pad{display:grid}
 <div id="pad" aria-label="Walk controls">
   <button class="glass" data-k="q" title="Down">↧</button><button class="glass" data-k="w" title="Forward">▲</button><button class="glass" data-k="e" title="Up">↥</button>
   <button class="glass" data-k="a" title="Left">◀</button><button class="glass" data-k="s" title="Back">▼</button><button class="glass" data-k="d" title="Right">▶</button>
+</div>
+<div id="raybox" aria-label="Rays: how the light is computed in the nave">
+  <div class="t">Rays</div>
+  <button class="r" data-g="0" aria-pressed="true" title="Lit points in the nave, each joined to the sun through its opening. Shown / found by the sun's view."><i style="--c:#db8500"></i><b>Sun rays</b><em id="ry-0"></em></button>
+  <button class="r" data-g="1" aria-pressed="true" title="Paths leaving each sunlit point to all sides, followed to the next surface. 45 % of the light is sent back."><i style="--c:#db4529"></i><b>1st bounce</b><em id="ry-1"></em></button>
+  <button class="r" data-g="2" aria-pressed="true" title="Paths after a second reflection: 20 % of the sunlight is left."><i style="--c:#9940b8"></i><b>2nd bounce</b><em id="ry-2"></em></button>
+  <button class="r" data-g="3" aria-pressed="true" title="Paths after a third reflection (9 % is left) and every later one."><i style="--c:#2e6ed6"></i><b>3rd and later</b><em id="ry-3"></em></button>
+  <button class="r" data-g="4" aria-pressed="true" title="Radiosity: early shooting patches (squares) and the patches they can see. Shown / all links."><i style="--c:#0f998a"></i><b>Radiosity</b><em id="ry-4"></em></button>
+  <button class="r" id="ry-tint" aria-pressed="true" title="Where the bounces land. Thousands of paths are followed from the sunlit points of the nave, as many bounces deep as the slider says, and every landing is counted. Colour ranks the surfaces by landings per square metre: red where they crowd, blue where few arrive, none where no bounce lands. Over it the rays are drawn in ink, fainter with each bounce."><i class="gr"></i><b>Bounce density</b><em id="ry-5"></em></button>
+  <label class="c"><span>Sun rays</span><input type="range" id="ry-num" min="4" max="300" step="1" value="60"><output>60</output></label>
+  <label class="c"><span>Bounces</span><input type="range" id="ry-dep" min="0" max="8" step="1" value="4"><output>4</output></label>
+  <label class="c"><span>Paths / hit</span><input type="range" id="ry-br" min="1" max="8" step="1" value="4"><output>4</output></label>
+  <div class="b"><button id="ry-play">Replay</button><button id="ry-info" aria-expanded="false">Notes</button></div>
+  <p id="ry-n" hidden></p>
 </div>
 <div id="luxbar" aria-label="Illuminance scale">
   <div class="t">Illuminance<br>lux</div>
@@ -1029,7 +1063,7 @@ const S={
     {name:'Horizontal plane, upper limit',n:[0,1,0],v:8,min:-0.5,max:34,on:false,flip:false},
     {name:'Horizontal plane, lower limit',n:[0,-1,0],v:6,min:-0.5,max:34,on:false,flip:false},
     {name:'Free plane',n:[1,0,0],v:0,min:-20,max:20,on:false,flip:false,head:45,tilt:0}],
-  union:false,clipLight:false
+  union:false,clipLight:false,rays:false
 };
 let sunChangeT=0,camMoveT=0,camKey='',expForce=8000,dirty=true,lastChange=0,sun={az:0,alt:0,dir:[0,1,0],E:[0,0,0],skyI:1,day:new Float32Array(96)};
 const touch=()=>{dirty=true;lastChange=performance.now();};
@@ -1222,7 +1256,7 @@ function cutPreset(k){
   if(k=='quarter'){on(0,0);on(1,0);S.union=true;}
   if(k=='i0'){on(2,3.15);}if(k=='i1'){on(2,YB-0.05);on(3,3.15);}if(k=='i2'){on(2,Y0+2.6);on(3,YB);}if(k=='i3'){on(3,Y0+2.6);}
   $('#k-union').checked=S.union;buildPlanes();
-  if(k=='long')setView('eS');else if(k=='trans')setView('eE');else if(k[0]=='i'||k=='plan'||k=='quarter'){setView('se');S.cam.pitch=k=='quarter'?22:38;}
+  if(k=='long')setView('eS');else if(k=='trans')setView('eE');else if(k[0]=='i'||k=='plan'){setView('se');S.cam.pitch=38;} // 'remove a quarter' leaves the camera exactly where it is, in perspective or parallel view
   touch();
 }
 buildPlanes();
@@ -1265,9 +1299,23 @@ function luxScale(){const tk=$('#lux-tk'),fmt=v=>v>=1000?(v/1000)+' k':''+v;tk.i
   $('#luxbar .g').style.background=st.concat(['linear-gradient(0deg,#30123b,#4662d7,#36aaf9,#1ae4b6,#72fe5e,#c8ef34,#faba39,#f66b19,#ca2a04,#7a0403)']).join(',');
   screenOutputUniforms.uLuxD.value=luxD;}
 function syncLux(){const on=S.view==5;$('#lux').setAttribute('aria-pressed',on);$('#lux').setAttribute('aria-selected',on);$('#luxbar').classList.toggle('on',on);if(on)luxScale();}
-$('#lux').onclick=()=>{if(S.view!=5){prevView=S.view;$('#g-view').value=5;}else $('#g-view').value=prevView;$('#g-view').dispatchEvent(new Event('change'));};
+$('#lux').onclick=()=>{if(S.view!=5){prevView=S.rays?(raysView>=0&&raysView!=5?raysView:0):S.view;$('#g-view').value=5;}else $('#g-view').value=prevView;$('#g-view').dispatchEvent(new Event('change'));};
+// Rays: an overlay that draws the paths of the light. It opens on the line drawing, where coloured lines read best, and gives
+// the display back when it is switched off; any other display can be chosen while it is on.
+let raysView=-1;
+function syncRays(){const b=$('#rays');b.setAttribute('aria-pressed',S.rays);b.setAttribute('aria-selected',S.rays);$('#raybox').classList.toggle('on',S.rays);}
+$('#rays').onclick=()=>{S.rays=!S.rays;const g=$('#g-view');
+  if(S.rays){RAYS.key='';RAYS.replay=true;raysView=S.view==6?-1:S.view;g.value=6;g.dispatchEvent(new Event('change'));}
+  else if(raysView>=0&&S.view==6){g.value=raysView;g.dispatchEvent(new Event('change'));}
+  syncRays();touch();};
+document.querySelectorAll('#raybox .r[data-g]').forEach(b=>b.onclick=()=>{const g=+b.dataset.g;RAYS.mask^=1<<g;b.setAttribute('aria-pressed',(RAYS.mask>>g&1)==1);touch();});
+$('#ry-play').onclick=()=>{const n=performance.now(),d=(RAYS.depth+1)*RAYS.stage;RAYS.t0=n;RAYS.tl=n+d;RAYS.end=n+d+1300;touch();};
+$('#ry-tint').onclick=()=>{RAYS.tint=!RAYS.tint;$('#ry-tint').setAttribute('aria-pressed',RAYS.tint);touch();};
+for(const [id,k] of [['ry-num','n'],['ry-dep','depth'],['ry-br','branch']])$('#'+id).oninput=e=>{RAYS[k]=+e.target.value;e.target.nextElementSibling.textContent=e.target.value;RAYS.key='';touch();};
+$('#ry-info').onclick=()=>{const p=$('#ry-n'),on=p.hidden;p.hidden=!on;$('#ry-info').setAttribute('aria-expanded',on);};
 $('#lux-r').onclick=()=>{luxD=luxD==3.5?5:3.5;luxScale();touch();};
-$('#g-view').onchange=e=>{S.view=+e.target.value;syncLux();const l=$('#legend');l.innerHTML=LEG[S.view]||'';l.style.display=LEG[S.view]?'flex':'none';touch();};
+$('#g-view').onchange=e=>{if(S.rays&&+e.target.value!=6){S.rays=false;raysView=-1;syncRays();} // any other display switches Rays off
+  S.view=+e.target.value;syncLux();const l=$('#legend');l.innerHTML=LEG[S.view]||'';l.style.display=LEG[S.view]?'flex':'none';touch();};
 $('#g-beam').onchange=e=>{S.beams=e.target.checked;touch();};$('#g-day').onchange=e=>{S.day=e.target.checked;touch();};
 $('#mats').innerHTML=`<tr><th>Material</th><th>Reflectance</th><th>Note</th></tr>`+[
  ['Shell, self-compacting concrete, 2004–06','0.54, roughness 0.70–0.93','Generated texture at true scale, 1.6 m tile, about 1.5 mm per texel: normal, tone and roughness; 2.70 m lifts, 2.26 m panels, tie holes'],['Shell, 1970s concrete, lower part','0.44','Older, darker pour'],['Floor slabs and tiers','0.36–0.42',''],
@@ -1443,7 +1491,7 @@ const FS_MESH=`
 precision highp float;precision highp int;precision highp sampler2D;precision highp sampler3D;
 #define PI 3.14159265358979323
 #define NSTAR ${NS}
-uniform sampler3D uCache;uniform vec3 uGMin,uGDim;uniform float uVox,uCacheOK,uTapR,uVplK,uRadK,uRadH;uniform sampler3D uRad;uniform vec3 uRadDim;uniform vec3 uCacheK;uniform vec3 uVplP[40],uVplN[40],uVplF[40],uVplAmb[3];uniform sampler3D uCache2;uniform float uCache2K,uTapR2;
+uniform sampler3D uCache;uniform vec3 uGMin,uGDim;uniform float uVox,uCacheOK,uTapR,uVplK,uRadK,uRadH;uniform sampler3D uRad;uniform vec3 uRadDim;uniform sampler3D uIso;uniform float uIsoOK;uniform sampler3D uRad1;uniform float uRayTint,uGhost;uniform sampler3D uDen;uniform vec3 uDenO,uDenS;uniform vec3 uCacheK;uniform vec3 uVplP[40],uVplN[40],uVplF[40],uVplAmb[3];uniform sampler3D uCache2;uniform float uCache2K,uTapR2;
 uniform vec3 uSun,uSunE;uniform float uSkyT,uSkyI,uExp;uniform vec3 uBg;
 uniform int uView,uLay,uOpen,uClipN,uClipU,uClipLight;uniform vec4 uClip[5];uniform bool uUseOrthographicCamera;uniform float uLuxD;
 uniform vec3 uStarP[${NS}],uStarA[${NS}];uniform float uStarR[${NS}];
@@ -1665,6 +1713,14 @@ vec3 luxBand(float xc,float x,float w){vec3 c=turbo(xc/uLuxD);if(x<=0.)return c;
   // distance to the nearest level, measured in pixels, so the line keeps one width wherever the light changes fast or slowly
   float px=min(lo>0.?x-lo:1e3,up-x)/max(w,1e-5);return mix(c,vec3(1.),.9*(1.-smoothstep(.25,.8,px))*(1.-smoothstep(.5,1.2,w)));}
 float gLxS=-1.;
+vec4 radTap1(vec3 g,float bin){return texture(uRad1,vec3(g.x/uRadDim.x,g.y/uRadDim.y,(clamp(g.z,.5,uRadDim.z-.5)+bin*uRadDim.z)/(6.*uRadDim.z)));}
+vec2 radB(vec3 p,vec3 n){vec3 g=floor((p+n*.3-uGMin)/uRadH)+.5,w=n*n;vec4 v=w.x*radTap1(g,n.x>0.?0.:1.)+w.y*radTap1(g,n.y>0.?2.:3.)+w.z*radTap1(g,n.z>0.?4.:5.);return v.a>.004?v.rg/v.a:vec2(0.);}
+// the contour field, read through a cubic spline (eight filtered reads): no crease where one lattice cell meets the next
+float isoTap(vec3 g,float reg){return texture(uIso,vec3(g.x/uRadDim.x,g.y/uRadDim.y,(clamp(g.z,.5,uRadDim.z-.5)+reg*uRadDim.z)/(4.*uRadDim.z))).r;}
+float isoS(vec3 p,float reg){vec3 st=(p-uGMin)/uRadH-.5,i=floor(st),f=st-i,f2=f*f,f3=f2*f;
+  vec3 w0=(1.-f)*(1.-f)*(1.-f)/6.,w1=(3.*f3-6.*f2+4.)/6.,w3=f3/6.,w2=1.-w0-w1-w3,s0=w0+w1,s1=w2+w3,h0=i-.5+w1/s0,h1=i+1.5+w3/s1;
+  return mix(mix(mix(isoTap(vec3(h1.x,h1.y,h1.z),reg),isoTap(vec3(h0.x,h1.y,h1.z),reg),s0.x),mix(isoTap(vec3(h1.x,h0.y,h1.z),reg),isoTap(vec3(h0.x,h0.y,h1.z),reg),s0.x),s0.y),
+             mix(mix(isoTap(vec3(h1.x,h1.y,h0.z),reg),isoTap(vec3(h0.x,h1.y,h0.z),reg),s0.x),mix(isoTap(vec3(h1.x,h0.y,h0.z),reg),isoTap(vec3(h0.x,h0.y,h0.z),reg),s0.x),s0.y),s0.z);}
 // openings: the same volumes the ray-traced scene subtracts from the concrete
 void cuts(int m,vec3 p){
   float pd=dot(p-P0,NR);
@@ -1689,6 +1745,7 @@ void main(void){
   if(uPass!=1){if(((uLay>>vL)&1)==0)discard;if(uClipN>0&&clipD(p)>0.)discard;}
   else if(uClipLight==1&&uClipN>0&&clipD(p)>0.)discard;
   cuts(m,p);
+  if(uGhost>.5&&uPass!=1&&(m==1||m==19)&&p.y>Y0-.25){if(!gl_FrontFacing||!inside(p+normalize(vN)*.25))discard;}
   if(uPass==1){pc_fragColor=vec4(1.);return;}
   if(uPass==3){pc_fragColor=vec4(0.,0.,0.,1.);return;} // depth of what is seen, for the lines where solids meet
   gSun=uSun;gSunE=uSunE;gLobe=false;
@@ -1701,7 +1758,9 @@ void main(void){
   int ma=m==19?1:m;
   if(uView==6){ // line drawing: paper, a contour where the surface turns away, a light tone where the sun does not reach
     float kk=abs(dot(n,rd)),c=dot(n,gSun),lit=(c>0.&&gSunE.x+gSunE.z>0.)?sunVis(p,n)*smoothstep(0.,.12,c):0.;
-    vec3 col=mix(uBg,uInk,.08*(1.-lit));col=mix(uInk,col,smoothstep(.03,.16,kk));
+    vec3 col=mix(uBg,uInk,.08*(1.-lit));
+    if(uRayTint>0.&&p.y>Y0-.02&&inside(p+n*.2)){float dv=texture(uDen,(p+n*.06-uDenO)*uDenS).r;col=mix(col,turbo(.08+.86*clamp((dv-.03)/.97,0.,1.)),.9*smoothstep(0.,.03,dv));}
+    col=mix(uInk,col,smoothstep(.03,.16,kk));
     pc_fragColor=uPass==2?vec4(0.):vec4(col,1.);return;
   }
   if(uView>=2&&uView<5){
@@ -1730,12 +1789,12 @@ void main(void){
       if(indoor&&uVplK>0.)Ec+=sunBounce(p,n)*uVplK;
       if(indoor&&uRadK>0.)Ec+=radE(p,n)*uRadK;
     }else Ec=sky(normalize(n+vec3(0.,.5,0.)))*PI*(inside(p+n*.2)?.03:.55);
-    vec3 Ein=Ec,V=-rd,Esm=Ec;
+    vec3 Ein=Ec,V=-rd,Esm=Ec;bool inP=gIndoor;
     // The contour lines of the illuminance view are drawn like isobars, from a field that depends on the place only: the light
     // arriving at the point from all sides (not on the one surface), read through a footprint three to six metres wide, with the
     // sun's bounce added and the direct sun left out. Such a field has no jumps at corners or edges, so its levels run on
     // unbroken from wall to floor to bench.
-    if(uView==5&&uCacheOK>.5){gNoDir=true;Esm=(cacheEs(uCache,p,n,1.5)+cacheEs(uCache,p,n,3.))*.5*uCacheK;gNoDir=false;
+    if(uView==5&&uCacheOK>.5&&uIsoOK<.5){gNoDir=true;Esm=(cacheEs(uCache,p,n,1.5)+cacheEs(uCache,p,n,3.))*.5*uCacheK;gNoDir=false;
       if(gIndoor&&uRadK>0.){vec3 g=(p+n*.3-uGMin)/uRadH;vec4 s=radTap4(g,0.)+radTap4(g,1.)+radTap4(g,2.)+radTap4(g,3.)+radTap4(g,4.)+radTap4(g,5.);if(s.a>.004)Esm+=s.rgb/s.a*uRadK;}}
     Ein*=mix(1.,gAO*gAO,uAO); // contact shading acts on the diffuse sky light only, never on the sun
     float c=dot(nb,gSun);
@@ -1755,7 +1814,7 @@ void main(void){
       }
     }
     Lo=alb/PI*Ein+spec;
-    if(uView==5)gLxS=log(max(dot(Esm,LUM)*5700.,1.))/log(10.);
+    if(uView==5){if(uIsoOK>.5){vec3 q=p+n*.3;gLxS=isoS(q,inP?1.+storey(q.y):0.);}else gLxS=log(max(dot(Esm,LUM)*5700.,1.))/log(10.);}
     if(uView==0)Lo+=Ec/PI*(.04+.96*pow(1.-max(dot(nb,V),0.),5.))*(1.-rough)*.8; // grazing sheen from the surrounding light
   }
   float lum=dot(Lo,LUM);
@@ -1815,24 +1874,24 @@ function radVis(ax,ay,az,bx,by,bz){ // is the straight line between two points c
   return true;
 }
 function* radSolve(pts,sdN){ // pts: every lit sample of the sun's view indoors [x,y,z,area facing the sun]
-  const {n,P,N,Ar,GX,GY,map}=RAD,h=RAD.h,rho=.45,E=new Float32Array(n*3),U=new Float32Array(n*3);let t0=performance.now(),budget=5;
-  const SH=Math.min(300,n),total=SH;let step=0;
-  const shoot=(sx,sy,sz,nx,ny,nz,fr,fg,fb,area,self)=>{ // fr..: radiant intensity towards the normal; area softens the near field
+  const {n,P,N,Ar,GX,GY,map}=RAD,h=RAD.h,rho=.45,E=new Float32Array(n*3),U=new Float32Array(n*3),E1=new Float32Array(n),U0=new Float32Array(n);let t0=performance.now(),budget=5; // E1, U0: the part that has bounced exactly once
+  const SH=Math.min(300,n),total=SH;let step=0;RAD.shots=[];
+  const shoot=(sx,sy,sz,nx,ny,nz,fr,fg,fb,area,self,f0)=>{ // fr..: radiant intensity towards the normal; area softens the near field
     for(let j=0;j<n;j++){if(j==self)continue;const dx=P[j*3]-sx,dy=P[j*3+1]-sy,dz=P[j*3+2]-sz,r2=dx*dx+dy*dy+dz*dz,c1=nx*dx+ny*dy+nz*dz;if(c1<=0)continue;
       const c2=-(N[j*3]*dx+N[j*3+1]*dy+N[j*3+2]*dz);if(c2<=0)continue;const f=c1*c2/(r2*(r2+area));if(f<2e-5)continue;
       if(!radVis(sx,sy,sz,P[j*3],P[j*3+1],P[j*3+2]))continue;
-      E[j*3]+=fr*f;E[j*3+1]+=fg*f;E[j*3+2]+=fb*f;const k=rho*f;U[j*3]+=fr*k;U[j*3+1]+=fg*k;U[j*3+2]+=fb*k;}};
+      E[j*3]+=fr*f;E[j*3+1]+=fg*f;E[j*3+2]+=fb*f;E1[j]+=f0*f;const k=rho*f;U[j*3]+=fr*k;U[j*3+1]+=fg*k;U[j*3+2]+=fb*k;}};
   // the sunlight each patch receives becomes its first unshot light (the direct sun itself is drawn by the picture, not stored here)
   const find=(x,y,z,nn)=>{const ax=Math.abs(nn[0]),ay=Math.abs(nn[1]),az=Math.abs(nn[2]),mx=Math.max(ax,ay,az),bin=mx==ax?(nn[0]>0?0:1):mx==ay?(nn[1]>0?2:3):(nn[2]>0?4:5);
     for(const o of [.08,.3,-.1,.55]){const cx=Math.floor((x+nn[0]*o-GMIN[0])/h),cy=Math.floor((y+nn[1]*o-GMIN[1])/h),cz=Math.floor((z+nn[2]*o-GMIN[2])/h),q=map.get(((cz*GY+cy)*GX+cx)*6+bin);if(q!==undefined)return q;}
     let b=-1,bd=4;for(let q=0;q<n;q++){const dx=P[q*3]-x,dy=P[q*3+1]-y,dz=P[q*3+2]-z,d=dx*dx+dy*dy+dz*dz;if(d<bd&&N[q*3]*nn[0]+N[q*3+1]*nn[1]+N[q*3+2]*nn[2]>.5){bd=d;b=q;}}return b;};
-  for(let i=0;i<pts.length;i++){const p=pts[i],q=find(p[0],p[1],p[2],sdN(p));if(q>=0){const k=rho*p[3]/Ar[q];U[q*3]+=sun.E[0]*k;U[q*3+1]+=sun.E[1]*k;U[q*3+2]+=sun.E[2]*k;}
+  for(let i=0;i<pts.length;i++){const p=pts[i],q=find(p[0],p[1],p[2],sdN(p));if(q>=0){const k=rho*p[3]/Ar[q];U[q*3]+=sun.E[0]*k;U[q*3+1]+=sun.E[1]*k;U[q*3+2]+=sun.E[2]*k;U0[q]+=(.2126*sun.E[0]+.7152*sun.E[1]+.0722*sun.E[2])*k;}
     if((i&63)==0&&performance.now()-t0>budget){yield;t0=performance.now();}}
   for(let it=0;it<SH;it++){let best=-1,bp=0,sum=0;for(let j=0;j<n;j++){const pw=(U[j*3]+U[j*3+1]+U[j*3+2])*Ar[j];sum+=pw;if(pw>bp){bp=pw;best=j;}}
     if(best<0||bp<sum*2e-4)break;const a=Ar[best],k=a/Math.PI; // exitance x area / pi = intensity towards the normal
     const ur=U[best*3],ug=U[best*3+1],ub=U[best*3+2];U[best*3]=U[best*3+1]=U[best*3+2]=0;
-    shoot(P[best*3],P[best*3+1],P[best*3+2],N[best*3],N[best*3+1],N[best*3+2],ur*k,ug*k,ub*k,a/Math.PI,best);
-    RAD.prog=++step/total;if(performance.now()-t0>budget){yield;t0=performance.now();}}
+    shoot(P[best*3],P[best*3+1],P[best*3+2],N[best*3],N[best*3+1],N[best*3+2],ur*k,ug*k,ub*k,a/Math.PI,best,U0[best]*k);U0[best]=0;
+    RAD.shots.push(best);RAD.prog=++step/total;if(performance.now()-t0>budget){yield;t0=performance.now();}}
   // what is still unshot keeps bouncing: spread it evenly over the storey it is in, with the series of later bounces summed
   const st=y=>y<3.3?0:y<Y0-.05?1:2,rem=[[0,0,0],[0,0,0],[0,0,0]],ar=[1e-6,1e-6,1e-6];
   for(let j=0;j<n;j++){const s=st(P[j*3+1]);ar[s]+=Ar[j];for(let c=0;c<3;c++)rem[s][c]+=U[j*3+c]*Ar[j];}
@@ -1840,7 +1899,7 @@ function* radSolve(pts,sdN){ // pts: every lit sample of the sun's view indoors 
   // To the lattice, one value per cell and facing. A facing with no patch in a cell first takes the mean of the other facings
   // of that same cell (the same place is a better guess than a distant surface); cells still empty take their neighbours'
   // mean, three times over. Last, one gentle smoothing pass over the whole lattice takes the patch pattern out of the picture.
-  const {GZ,K}=RAD,cells=GX*GY*GZ,sz=cells*6,D=new Float32Array(sz*4);
+  const GZ=RAD.GZ,K=RAD.K,cells=GX*GY*GZ,sz=cells*6;const lattice=function*(E){const D=new Float32Array(sz*4);
   for(let j=0;j<n;j++){const key=K[j],bin=key%6,cell=(key-bin)/6,o=(bin*cells+cell)*4;D[o]=E[j*3];D[o+1]=E[j*3+1];D[o+2]=E[j*3+2];D[o+3]=1;}
   const real=new Uint8Array(sz);for(let q=0;q<sz;q++)real[q]=D[q*4+3]>0?1:0;
   yield;
@@ -1852,10 +1911,187 @@ function* radSolve(pts,sdN){ // pts: every lit sample of the sun's view indoors 
   sweep(false);yield;
   // entries that were only filled in count for little when the picture blends the facings: stored premultiplied by that weight
   for(let q=0;q<sz;q++)if(!real[q]&&D[q*4+3]>0){D[q*4]*=.12;D[q*4+1]*=.12;D[q*4+2]*=.12;D[q*4+3]=.12;}
-  const H=new Uint16Array(sz*4),hf=THREE.DataUtils.toHalfFloat;for(let i=0;i<H.length;i++)H[i]=hf(Math.min(D[i],60000));
+  const H=new Uint16Array(sz*4),hf=THREE.DataUtils.toHalfFloat;for(let i=0;i<H.length;i++)H[i]=hf(Math.min(D[i],60000));return H;};
+  const H=yield* lattice(E);
+
   if(!RAD.tex){RAD.tex=new THREE.Data3DTexture(H,GX,GY,GZ*6);RAD.tex.format=THREE.RGBAFormat;RAD.tex.type=THREE.HalfFloatType;RAD.tex.minFilter=RAD.tex.magFilter=THREE.LinearFilter;RAD.tex.wrapS=RAD.tex.wrapT=RAD.tex.wrapR=THREE.ClampToEdgeWrapping;RAD.tex.generateMipmaps=false;}
   else RAD.tex.image.data=H;
-  RAD.tex.needsUpdate=true;const R=rayTracingUniforms;R.uRad.value=RAD.tex;R.uRadDim.value.set(GX,GY,GZ);R.uRadH.value=RAD.h;RAD.done=true;RAD.fadeT=performance.now();
+  RAD.tex.needsUpdate=true;const R=rayTracingUniforms;R.uRad.value=RAD.tex;R.uRadDim.value.set(GX,GY,GZ);R.uRadH.value=RAD.h;RAD.E=E;RAD.shotN=step;RAD.done=true;RAD.fadeT=performance.now();
+}
+/* ---------- the field the lux contours are drawn from ----------
+   Isobars on a weather map are smooth because the pressure field is: the contour lines of the lux view get the same treatment.
+   The light at the surfaces (stored sky light times the sky's strength, plus the sun's radiosity) is put on the 0.9 m lattice
+   as log10 of lux, smoothed there with a wide bell (about 1.6 m), and read by the picture through a cubic spline, which has
+   no creases between cells. The four air volumes that do not share light directly (outdoors and the three storeys) are kept
+   apart, so a bright room does not pull the lines of the one below. The colours of the view are not smoothed: only the lines. */
+const ISO={tex:null,key:'',sky:null,skyW:null,skyT:-1};
+function isoBuild(){
+  if(!RAD.n)radBuild();
+  const {GX,GY,GZ}=RAD,cells=GX*GY*GZ,h=RAD.h,st=y=>y<3.3?0:y<Y0-.05?1:2,[VX,VY,VZ]=GDIM,lay=VX*VY,tot=cells*4;
+  if(ISO.skyT!=preT){const P=preData,t=preT,S0=new Float32Array(tot),W0=new Float32Array(tot);
+    const lut=new Float32Array(65536);for(let c=1;c<65536;c++)lut[c]=Math.pow(2,P.lo+(c-1)/65534*P.span);
+    for(let i=0;i<P.n;i++){const id=P.idx[i],zz=Math.floor(id/lay),r=id-zz*lay,vy=Math.floor(r/VX),vx=r-vy*VX,ext=zz>=VZ,vz=ext?zz-VZ:zz;let L=0;
+      for(let s=0;s<2;s++){const w=s?t:1-t;if(w<=0)continue;const q=P.q[s],o=i*9;L+=w*(.2126*lut[q[o]|q[o+1]<<8]+.7152*lut[q[o+2]|q[o+3]<<8]+.0722*lut[q[o+4]|q[o+5]<<8]);}
+      const cx=Math.min(GX-1,Math.floor((vx+.5)*VOX/h)),cy=Math.min(GY-1,Math.floor((vy+.5)*VOX/h)),cz=Math.min(GZ-1,Math.floor((vz+.5)*VOX/h)),k=(ext?0:1+st(GMIN[1]+(vy+.5)*VOX))*cells+(cz*GY+cy)*GX+cx;
+      S0[k]+=L*Math.PI;W0[k]++;}
+    for(let k=0;k<tot;k++)if(W0[k])S0[k]/=W0[k];
+    ISO.sky=S0;ISO.skyW=W0;ISO.skyT=preT;}
+  const S0=ISO.sky,W0=ISO.skyW,A=new Float32Array(tot),B=new Float32Array(tot),useRad=RAD.done&&sun.alt>0&&RAD.E,kS=sun.skyI,L10=Math.LOG10E;
+  if(useRad){const {n,K,P,E}=RAD,Rr=new Float32Array(tot),Rw=new Float32Array(tot);
+    for(let j=0;j<n;j++){const bin=K[j]%6,k=(1+st(P[j*3+1]))*cells+(K[j]-bin)/6;Rr[k]+=.2126*E[j*3]+.7152*E[j*3+1]+.0722*E[j*3+2];Rw[k]++;}
+    // indoors the field is taken where the surfaces are: every cell that holds a radiosity patch
+    for(let k=cells;k<tot;k++)if(Rw[k]){let s=W0[k]?S0[k]:-1;
+        if(s<0){const c=k%cells,r=(k-c);let a=0,w=0;for(const o of [1,-1,GX,-GX,GX*GY,-GX*GY]){const q=c+o;if(q>=0&&q<cells&&W0[r+q]){a+=S0[r+q];w++;}}s=w?a/w:0;}
+        A[k]=Math.log(Math.max((s*kS+Rr[k]/Rw[k])*5700,1))*L10;B[k]=1;}}
+  for(let k=0;k<(useRad?cells:tot);k++)if(W0[k]){A[k]=Math.log(Math.max(S0[k]*kS*5700,1))*L10;B[k]=1;}
+  // the bell: three passes of 1-4-6-4-1 along each axis, counting only the cells that hold a value
+  const T=new Float32Array(tot),U=new Float32Array(tot),dim=[GX,GY,GZ],str=[1,GX,GX*GY];
+  for(let pass=0;pass<3;pass++)for(let ax=0;ax<3;ax++){const s=str[ax],n=dim[ax];T.fill(0);U.fill(0);
+    for(let reg=0;reg<4;reg++){const o=reg*cells;for(let z=0;z<GZ;z++)for(let y=0;y<GY;y++)for(let x=0;x<GX;x++){const c=o+(z*GY+y)*GX+x,i=ax==0?x:ax==1?y:z;
+        let a=6*A[c],b=6*B[c];if(i>0){a+=4*A[c-s];b+=4*B[c-s];if(i>1){a+=A[c-2*s];b+=B[c-2*s];}}if(i<n-1){a+=4*A[c+s];b+=4*B[c+s];if(i<n-2){a+=A[c+2*s];b+=B[c+2*s];}}
+        T[c]=a;U[c]=b;}}
+    A.set(T);B.set(U);for(let k=0;k<tot;k++){const b=B[k];if(b>0){B[k]=Math.min(b/16,1);A[k]=A[k]/16;}}}
+  const V=new Float32Array(tot);for(let k=0;k<tot;k++)V[k]=B[k]>.02?Math.max(A[k]/B[k],.001):0;
+  // two rings of neighbours take the mean of what is next to them, so the spline has support at the edge of the data
+  for(let pass=0;pass<3;pass++){const P0=V.slice();for(let reg=0;reg<4;reg++){const o=reg*cells;for(let z=0;z<GZ;z++)for(let y=0;y<GY;y++)for(let x=0;x<GX;x++){const c=o+(z*GY+y)*GX+x;if(P0[c]>0)continue;
+        let a=0,w=0;if(x>0&&P0[c-1]>0){a+=P0[c-1];w++;}if(x<GX-1&&P0[c+1]>0){a+=P0[c+1];w++;}if(y>0&&P0[c-GX]>0){a+=P0[c-GX];w++;}if(y<GY-1&&P0[c+GX]>0){a+=P0[c+GX];w++;}
+        if(z>0&&P0[c-GX*GY]>0){a+=P0[c-GX*GY];w++;}if(z<GZ-1&&P0[c+GX*GY]>0){a+=P0[c+GX*GY];w++;}if(w)V[c]=a/w;}}}
+  const H=new Uint16Array(tot),hf=THREE.DataUtils.toHalfFloat;for(let k=0;k<tot;k++)H[k]=hf(V[k]);
+  if(!ISO.tex){ISO.tex=new THREE.Data3DTexture(H,GX,GY,GZ*4);ISO.tex.format=THREE.RedFormat;ISO.tex.type=THREE.HalfFloatType;ISO.tex.minFilter=ISO.tex.magFilter=THREE.LinearFilter;ISO.tex.wrapS=ISO.tex.wrapT=ISO.tex.wrapR=THREE.ClampToEdgeWrapping;ISO.tex.generateMipmaps=false;ISO.tex.unpackAlignment=1;}
+  else ISO.tex.image.data=H;
+  ISO.tex.needsUpdate=true;const R=rayTracingUniforms;R.uIso.value=ISO.tex;R.uRadDim.value.set(GX,GY,GZ);R.uRadH.value=h;
+}
+/* ---------- Rays: the paths of the light, drawn ----------
+   A technical drawing of the two methods the model uses, built from the solver's own data each time the sun comes to rest.
+   Sun rays: a sample of the points the sun's view finds lit indoors, each joined to the sun through the opening it came by.
+   Bounces: from every such point, paths leave to all sides with the cosine law of a matt surface and are followed through the
+   stored distance field to the next surface, three bounces deep (3, then 2, then 1 path per hit). These are a drawn sample
+   of the method: the picture's light is not computed from these few paths.
+   Radiosity links: for up to three of the first patches that shoot in the radiosity solve, the patches they can see. These
+   are the solver's real patches and its real visibility test. Lines behind a surface are drawn faint; what a section
+   removes from the building it removes from the rays too. */
+const SUNP={pts:null,full:false,v:0};
+const RAYS={scene:null,geo:null,dgeo:null,U:null,mats:null,key:'',v:-1,rad:0,t0:-1e9,tl:-1e9,end:0,mask:31,replay:false,n:60,depth:4,branch:4,tint:true,stage:650};
+const RCOL=[[.86,.52,0],[.86,.27,.16],[.6,.25,.72],[.18,.43,.84],[.06,.6,.54]];
+const sdAt=(x,y,z)=>{const C=sdfCPU,ix=Math.floor((x-GMIN[0])/C.v),iy=Math.floor((y-GMIN[1])/C.v),iz=Math.floor((z-GMIN[2])/C.v);if(ix<0||iy<0||iz<0||ix>=C.d[0]||iy>=C.d[1]||iz>=C.d[2])return 9;return C.raw[(iz*C.d[1]+iy)*C.d[0]+ix]*.0058824-.3;};
+const sdC=(x,y,z)=>Math.min(sdAt(x,y,z),1.2);
+const sdNrm=(x,y,z)=>{const h=.2,a=sdC(x+h,y,z)-sdC(x-h,y,z),b=sdC(x,y+h,z)-sdC(x,y-h,z),c=sdC(x,y,z+h)-sdC(x,y,z-h),l=Math.hypot(a,b,c);return l>1e-6?[a/l,b/l,c/l]:[0,1,0];};
+function rayHit(o,d){let t=.2;while(t<60){const s=sdAt(o[0]+d[0]*t,o[1]+d[1]*t,o[2]+d[2]*t);if(s>8)return {t,hit:false};if(s<.03)return {t,hit:true};t+=s>.12?s*.9:.08;}return {t:60,hit:false};}
+function raysBuild(now){
+  const pos=[],col=[],tt=[],grp=[],dp=[],dc=[],dt=[],dg=[],fr=v=>v-Math.floor(v);
+  const seg=(a,b,g,t0,t1,a0,a1)=>{const c=RCOL[g];pos.push(a[0],a[1],a[2],b[0],b[1],b[2]);col.push(c[0],c[1],c[2],a0,c[0],c[1],c[2],a1);tt.push(t0,t1);grp.push(g,g);};
+  const dot=(p,g,t,a)=>{const c=RCOL[g];dp.push(p[0],p[1],p[2]);dc.push(c[0],c[1],c[2],a);dt.push(t);dg.push(g);};
+  const info={sun:0,sunAll:0,b:[0,0,0],out:0,links:0,linksAll:0,shooters:0,shots:0,patches:RAD.n||0,cap:false},P=SUNP.pts,s=sun.dir,DEP=RAYS.depth,BUD=24000;let nseg=0;RAYS.stage=Math.min(650,3600/(DEP+1));
+  // paths per hit: the slider's number at the first bounce, one fewer at each later one. If that would draw more than 24 000
+  // paths, the deepest bounces are thinned first, so every sun ray still gets its whole tree.
+  const CN=[0];for(let d=1;d<=DEP;d++)CN.push(Math.max(1,RAYS.branch-(d-1)));
+  {const tot=()=>{let s=0,m=1;for(let d=1;d<=DEP;d++){m*=CN[d];s+=m;}return s*RAYS.n;};let guard=0;
+   while(tot()>BUD&&guard++<200){let d=DEP;while(d>0&&CN[d]<=1)d--;if(!d)break;CN[d]--;info.cap=true;}}
+  const cntAt=d=>CN[d]||1;
+  const bounce=(H,n,d,seed)=>{if(nseg>BUD*2)return;const up=Math.abs(n[1])<.9?[0,1,0]:[1,0,0];let t1=[n[1]*up[2]-n[2]*up[1],n[2]*up[0]-n[0]*up[2],n[0]*up[1]-n[1]*up[0]];const l=Math.hypot(...t1);t1=t1.map(v=>v/l);
+    const t2=[n[1]*t1[2]-n[2]*t1[1],n[2]*t1[0]-n[0]*t1[2],n[0]*t1[1]-n[1]*t1[0]],cnt=cntAt(d),O=[H[0]+n[0]*.12,H[1]+n[1]*.12,H[2]+n[2]*.12];
+    for(let k=0;k<cnt;k++){const u1=(k+fr(seed*.7548777))/cnt,u2=fr(seed*.6180340+k*.5698403),r=Math.sqrt(u1),ph=6.2831853*u2,cz=Math.sqrt(1-u1),cx=r*Math.cos(ph),cy=r*Math.sin(ph);
+      const D=[t1[0]*cx+t2[0]*cy+n[0]*cz,t1[1]*cx+t2[1]*cy+n[1]*cz,t1[2]*cx+t2[2]*cy+n[2]*cz],hh=rayHit(O,D);let L=hh.t,hit=hh.hit;
+      // the drawing stays in the nave: a path that goes down the ramp opening or out by an opening stops there, fading out
+      if(D[1]<0){const Ly=(O[1]-(Y0-.04))/(-D[1]);if(Ly<L){L=Ly;hit=false;}}
+      if(!hit){let te=.3;while(te<L&&insideJS(O[0]+D[0]*te,O[1]+D[1]*te,O[2]+D[2]*te))te+=.3;L=Math.min(L,te);info.out++;}
+      const Q=[O[0]+D[0]*L,O[1]+D[1]*L,O[2]+D[2]*L],g=Math.min(d,3),al=Math.max(.3,1.05-.2*d);seg(H,Q,g,d,d+1,al,hit?al:0);info.b[g-1]++;nseg++;
+      if(hit){dot(Q,g,d+1,al);if(d<DEP){let m=sdNrm(Q[0],Q[1],Q[2]);if(m[0]*D[0]+m[1]*D[1]+m[2]*D[2]>0)m=m.map(v=>-v);bounce(Q,m,d+1,seed*3.17+k+1);}}}};
+  if(P&&P.length&&sdfCPU&&sun.alt>0){info.sunAll=P.filter(p=>p[1]>=Y0-.05).length;
+    // the sample is spread by lit area, the nave and the floors below it separately, so the glazed base does not take every ray
+    for(const [lo,hi,cap] of [[Y0-.05,99,RAYS.n]]){const Q=P.filter(p=>p[1]>=lo&&p[1]<hi),NP=Math.min(cap,Q.length);let tot=0,acc=0,k=0;for(const p of Q)tot+=p[3];
+    for(let i=0;i<Q.length&&k<NP;i++){const p=Q[i];acc+=p[3];if(acc<(k+.5)/NP*tot)continue;while(k<NP&&acc>=(k+.5)/NP*tot)k++;
+      const H=[p[0],p[1],p[2]];let n=sdNrm(H[0],H[1],H[2]);if(n[0]*s[0]+n[1]*s[1]+n[2]*s[2]<.05)n=s.slice();
+      let te=.3;while(te<45&&insideJS(H[0]+s[0]*te,H[1]+s[1]*te,H[2]+s[2]*te))te+=.3;if(te>=45)te=6;
+      const far=te+.7;seg([H[0]+s[0]*far,H[1]+s[1]*far,H[2]+s[2]*far],H,0,0,1,.12,1);dot([H[0]+s[0]*te,H[1]+s[1]*te,H[2]+s[2]*te],0,.1,.55);dot(H,0,1,1);info.sun++;
+      if(DEP>0)bounce(H,n,1,i+1+lo);}}}
+  if(RAD.done&&RAD.shots&&RAD.shots.length&&sun.alt>0){const {P:RP,N:RN,Ar,n:rn,shots}=RAD,pick=[];info.shots=RAD.shotN;
+    for(const q of shots){if(pick.length>=3)break;if(RP[q*3+1]<Y0)continue;if(pick.every(o=>Math.hypot(RP[o*3]-RP[q*3],RP[o*3+1]-RP[q*3+1],RP[o*3+2]-RP[q*3+2])>5))pick.push(q);}
+    info.shooters=pick.length;
+    pick.forEach((q,pi)=>{const sx=RP[q*3],sy=RP[q*3+1],sz=RP[q*3+2],nx=RN[q*3],ny=RN[q*3+1],nz=RN[q*3+2],c=[];let fm=0;
+      for(let j=0;j<rn;j++){if(j==q||RP[j*3+1]<Y0)continue;const dx=RP[j*3]-sx,dy=RP[j*3+1]-sy,dz=RP[j*3+2]-sz,r2=dx*dx+dy*dy+dz*dz,c1=nx*dx+ny*dy+nz*dz;if(c1<=0)continue;
+        const c2=-(RN[j*3]*dx+RN[j*3+1]*dy+RN[j*3+2]*dz);if(c2<=0)continue;const f=c1*c2/(r2*(r2+Ar[q]/Math.PI));if(f<2e-5)continue;if(!radVis(sx,sy,sz,RP[j*3],RP[j*3+1],RP[j*3+2]))continue;c.push([j,f]);if(f>fm)fm=f;}
+      info.linksAll+=c.length;const stp=Math.max(1,Math.ceil(c.length/26));
+      for(let i=pi%stp;i<c.length;i+=stp){const j=c[i][0],a=.3+.5*Math.sqrt(c[i][1]/fm),Q=[RP[j*3],RP[j*3+1],RP[j*3+2]];seg([sx,sy,sz],Q,4,0,1,a,a*.7);dot(Q,4,1,a);info.links++;}
+      // the shooting patch itself, as a 0.9 m square on its surface
+      const up=Math.abs(ny)<.9?[0,1,0]:[1,0,0];let a1=[ny*up[2]-nz*up[1],nz*up[0]-nx*up[2],nx*up[1]-ny*up[0]];const l=Math.hypot(...a1);a1=a1.map(v=>v/l*.45);
+      const a2=[ny*a1[2]-nz*a1[1],nz*a1[0]-nx*a1[2],nx*a1[1]-ny*a1[0]],C=[sx-nx*.16,sy-ny*.16,sz-nz*.16],cn=[[1,1],[-1,1],[-1,-1],[1,-1]].map(e=>[C[0]+a1[0]*e[0]+a2[0]*e[1],C[1]+a1[1]*e[0]+a2[1]*e[1],C[2]+a1[2]*e[0]+a2[2]*e[1]]);
+      for(let e=0;e<4;e++)seg(cn[e],cn[(e+1)&3],4,0,0,1,1);});}
+  if(!RAYS.scene){const RT=rayTracingUniforms,U=RAYS.U={uInkC:{value:new THREE.Vector3()},uMono:{value:0},uClip:RT.uClip,uClipN:RT.uClipN,uClipU:RT.uClipU,uT:{value:1e9},uTL:{value:1e9},uK:{value:1},uMask:{value:31},uPt:{value:4},uPts:{value:0}};
+    const vs=`precision highp float;attribute vec4 aC;attribute float aT,aG;uniform float uPt,uPts;out vec4 vC;out float vT;flat out int vG;out vec3 vP;
+      void main(){vP=position;vC=aC;vT=aT;vG=int(aG+.5);vec4 mv=modelViewMatrix*vec4(position,1.);if(projectionMatrix[3][3]>.5)mv.z+=.04;else mv.xyz*=.9975;gl_Position=projectionMatrix*mv;gl_PointSize=uPt*(aG>3.5?.55:1.);}`,
+      fs=`precision highp float;precision highp int;in vec4 vC;in float vT;flat in int vG;in vec3 vP;uniform vec3 uInkC;uniform float uMono;uniform float uT,uTL,uK,uPts;uniform int uMask,uClipN,uClipU;uniform vec4 uClip[5];
+      void main(){if(((uMask>>vG)&1)==0)discard;
+        if(uClipN>0){float c=uClipU==1?1e9:-1e9;for(int i=0;i<uClipN;i++){float v=dot(uClip[i].xyz,vP)-uClip[i].w;c=uClipU==1?min(c,v):max(c,v);}if(c>0.)discard;}float t=vG==4?uTL:uT;if(vT>t)discard;float a=vC.a*uK;
+        if(uPts>.5){vec2 d=gl_PointCoord-.5;float r=dot(d,d);if(r>.25)discard;a*=1.-smoothstep(.16,.25,r);}
+        a*=1.+1.2*(1.-smoothstep(0.,.35,t-vT))*step(t,50.);pc_fragColor=vec4(mix(vC.rgb,uInkC,uMono),min(a,1.));}`;
+    const mk=p=>new THREE.ShaderMaterial({uniforms:Object.assign({},U,{uPts:{value:p}}),vertexShader:vs,fragmentShader:fs,transparent:true,depthWrite:false});
+    RAYS.mats=[mk(0),mk(1)];RAYS.scene=new THREE.Scene();RAYS.geo=new THREE.BufferGeometry();RAYS.dgeo=new THREE.BufferGeometry();
+    const a=new THREE.LineSegments(RAYS.geo,RAYS.mats[0]),b=new THREE.Points(RAYS.dgeo,RAYS.mats[1]);a.frustumCulled=b.frustumCulled=false;RAYS.scene.add(a);RAYS.scene.add(b);}
+  const put=(g,p,c,t,gr)=>{g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('aC',new THREE.Float32BufferAttribute(c,4));g.setAttribute('aT',new THREE.Float32BufferAttribute(t,1));g.setAttribute('aG',new THREE.Float32BufferAttribute(gr,1));};
+  put(RAYS.geo,pos,col,tt,grp);put(RAYS.dgeo,dp,dc,dt,dg);
+  // the drawing is traced in order when the sun has come to rest: sun rays, then each bounce; the links when the solve is done
+  const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if(RAYS.v!=SUNP.v||RAYS.replay){RAYS.v=SUNP.v;RAYS.t0=SUNP.full&&!still?now:-1e9;if(SUNP.full)RAYS.end=now+(DEP+1)*RAYS.stage+300;}
+  const rd=info.links?RAD.fadeT:0;if(rd!=RAYS.rad||RAYS.replay){RAYS.rad=rd;RAYS.tl=rd&&!still?Math.max(now,RAYS.t0+(DEP+1)*RAYS.stage):-1e9;if(rd)RAYS.end=Math.max(RAYS.end,RAYS.tl+1300);}
+  RAYS.replay=false;
+  const f=v=>v.toLocaleString('en-US').replace(/,/g,' '),E=(i,x)=>{$('#ry-'+i).textContent=x;};
+  const NOTE='Sun rays join lit points of the nave to the sun through their opening. From each, paths leave to all sides by the cosine law of a matt surface and are followed to the next surface; concrete sends back 45 % at each bounce. These paths are a drawn sample of the method. The radiosity links are the solver\'s own: ';
+  if(!info.sun){E(0,'0');for(let i=1;i<5;i++)E(i,'–');$('#ry-n').textContent=(sun.alt<=0?'The sun is below the horizon: nothing to trace.':S.sky>=1?'Overcast sky: no direct sun to trace.':'No sun reaches the nave at this hour.')+' The stored sky light still fills the room; it was solved ahead of time and has no rays to show.';$('#ry-n').hidden=false;$('#ry-info').setAttribute('aria-expanded',true);}
+  else{E(0,f(info.sun)+' / '+f(info.sunAll));for(let i=1;i<4;i++)E(i,i<=DEP?f(info.b[i-1])+(i==3&&info.cap?' +':''):'–');E(4,info.links?f(info.links)+' / '+f(info.linksAll):RAD.job?'…':'–');
+    $('#ry-n').textContent=NOTE+f(info.patches)+' patches of about 0.9 m, '+f(info.shots)+' shots. The colour of the room counts where bounces land, from '+f(DEN.walks)+' paths followed apart from the ones drawn: red where landings crowd, blue where few arrive (by rank). Faint lines run behind a surface.'+(info.cap?' The deepest bounces are drawn thinner than the sliders ask, to keep the drawing under 24 000 paths.':'');}
+}
+function raysDraw(now,cam,W){
+  const key=SUNP.v+'|'+(RAD.done?RAD.fadeT:0)+'|'+(sun.alt>0)+'|'+(RAD.job?1:0);
+  if(key!=RAYS.key||RAYS.replay){RAYS.key=key;raysBuild(now);}
+  {const dk=SUNP.v+'|'+RAYS.depth+'|'+(sun.alt>0);if(SUNP.full&&dk!=DEN.key){DEN.key=dk;DEN.job=denSolve();}
+   if(DEN.job){const t=performance.now();while(performance.now()-t<9)if(DEN.job.next().done){DEN.job=null;break;}}}
+  if(!RAYS.scene)return;const U=RAYS.U,set=(k,v)=>{for(const m of RAYS.mats)m.uniforms[k].value=v;};
+  // over the coloured mesh the rays are drawn in ink (black on the light sheet, white on the dark one), fainter with each bounce
+  {const mono=RAYS.tint&&DEN.tex&&DEN.hits&&S.view==6,dark=document.documentElement.dataset.theme=='dark',v=dark?1:.04;U.uInkC.value.set(v,v,v);set('uMono',mono?1:0);
+   const rb=$('#raybox');if(rb.classList.contains('mono')!=!!mono)rb.classList.toggle('mono',!!mono);}
+  set('uT',(now-RAYS.t0)/RAYS.stage);set('uTL',(now-RAYS.tl)/1000);set('uMask',RAYS.mask);set('uPt',Math.max(3,4.2*W/Math.max(1,renderer.domElement.clientWidth)));
+  for(const [fn,k] of [[THREE.GreaterDepth,.2],[THREE.LessEqualDepth,1]]){for(const m of RAYS.mats){m.depthFunc=fn;m.uniforms.uK.value=k;}renderer.render(RAYS.scene,cam);}
+}
+/* ---------- where the bounces land ----------
+   The colour of the nave in the Rays view. 30 000 paths start at the sunlit points (spread by lit area) and wander as many
+   bounces deep as the Bounces slider says, each new direction drawn by the cosine law. Every landing adds one to a grid of
+   0.18 m cells over the nave; the grid is then smoothed (about 0.45 m) so that single landings read as a density, and stored
+   as each cell's rank among the cells that bounces reach (blue the fewest landings, red the most). It counts landings, not energy: a tenth bounce weighs as
+   much as a first. Solved in slices over a few frames after the sun comes to rest. */
+const DEN={tex:null,key:'',job:null,n:[146,150,146],o:[-13.14,Y0-.2,-13.14],h:.18,hits:0,walks:30000};
+function* denSolve(){
+  const [NX,NY,NZ]=DEN.n,N=NX*NY*NZ,h=DEN.h,o=DEN.o,P=(SUNP.pts||[]).filter(p=>p[1]>=Y0-.05),DEP=RAYS.depth,s=sun.dir;let A=new Float32Array(N),hits=0,t0=performance.now();
+  if(P.length&&sun.alt>0&&DEP>0&&sdfCPU){let tot=0;for(const p of P)tot+=p[3];let seed=12345;const rnd=()=>{seed=seed+0x6D2B79F5|0;let v=Math.imul(seed^seed>>>15,1|seed);v=v+Math.imul(v^v>>>7,61|v)^v;return ((v^v>>>14)>>>0)/4294967296;};
+    const W=DEN.walks;let acc=0,pi=-1;
+    for(let w=0;w<W;w++){const tg=(w+.5)/W*tot;while(acc<tg&&pi<P.length-1){pi++;acc+=P[pi][3];}const p=P[pi];
+      let H=[p[0],p[1],p[2]],n=sdNrm(H[0],H[1],H[2]);if(n[0]*s[0]+n[1]*s[1]+n[2]*s[2]<.05)n=s.slice();
+      for(let d=0;d<DEP;d++){const up=Math.abs(n[1])<.9?[0,1,0]:[1,0,0];let a=[n[1]*up[2]-n[2]*up[1],n[2]*up[0]-n[0]*up[2],n[0]*up[1]-n[1]*up[0]];const l=Math.hypot(a[0],a[1],a[2]);a[0]/=l;a[1]/=l;a[2]/=l;
+        const b=[n[1]*a[2]-n[2]*a[1],n[2]*a[0]-n[0]*a[2],n[0]*a[1]-n[1]*a[0]],u1=rnd(),r=Math.sqrt(u1),ph=6.2831853*rnd(),cz=Math.sqrt(1-u1),cx=r*Math.cos(ph),cy=r*Math.sin(ph);
+        const D=[a[0]*cx+b[0]*cy+n[0]*cz,a[1]*cx+b[1]*cy+n[1]*cz,a[2]*cx+b[2]*cy+n[2]*cz],O=[H[0]+n[0]*.12,H[1]+n[1]*.12,H[2]+n[2]*.12],hh=rayHit(O,D);
+        if(!hh.hit||(D[1]<0&&(O[1]-(Y0-.04))/(-D[1])<hh.t))break; // out by an opening, or down the ramp: the walk ends
+        const Q=[O[0]+D[0]*hh.t,O[1]+D[1]*hh.t,O[2]+D[2]*hh.t],ix=Math.floor((Q[0]-o[0])/h),iy=Math.floor((Q[1]-o[1])/h),iz=Math.floor((Q[2]-o[2])/h);
+        if(ix>=0&&iy>=0&&iz>=0&&ix<NX&&iy<NY&&iz<NZ){A[(iz*NY+iy)*NX+ix]++;hits++;}
+        let m=sdNrm(Q[0],Q[1],Q[2]);if(m[0]*D[0]+m[1]*D[1]+m[2]*D[2]>0){m[0]=-m[0];m[1]=-m[1];m[2]=-m[2];}H=Q;n=m;}
+      if((w&127)==127&&performance.now()-t0>6){yield;t0=performance.now();}}}
+  // three box passes of five cells along each axis, by running sums
+  const SC=[];for(let i=0;i<N;i++)if(A[i]>0)SC.push(i); // the cells where a bounce really landed: the surfaces
+  let T=new Float32Array(N);const st=[1,NX,NX*NY],dm=[NX,NY,NZ];
+  if(hits)for(let pass=0;pass<3;pass++)for(let ax=0;ax<3;ax++){const sd=st[ax],n=dm[ax],na=ax==0?NY:NX,nb=ax==2?NY:NZ;
+    for(let q=0;q<nb;q++)for(let a=0;a<na;a++){const base=ax==0?(q*NY+a)*NX:ax==1?q*NY*NX+a:q*NX+a;let acc=A[base]+A[base+sd]+A[base+2*sd];
+      for(let i=0;i<n;i++){T[base+i*sd]=acc*.2;if(i+3<n)acc+=A[base+(i+3)*sd];if(i>=2)acc-=A[base+(i-2)*sd];}}
+    const sw=A;A=T;T=sw;yield;}
+  let mx=0;for(let i=0;i<N;i++)if(A[i]>mx)mx=A[i];
+  const B=new Uint8Array(N);
+  if(mx>0){ // each cell gets its rank among the cells that bounces reach: the scale is always used in full, blue for the fewest, red for the most
+    const NB=1024,lm=Math.log(mx),span=Math.log(1e4),hist=new Float64Array(NB),bin=v=>Math.max(0,Math.min(NB-1,Math.floor((1+(Math.log(v)-lm)/span)*NB)));let cnt=0;
+    for(const i of SC){hist[bin(A[i])]++;cnt++;} // ranked among the surface cells, not the air beside them that the smoothing reaches
+    let acc=0;for(let b=0;b<NB;b++){const hb=hist[b];hist[b]=(acc+hb*.5)/cnt;acc+=hb;}
+    for(let i=0;i<N;i++){const v=A[i];if(v>0)B[i]=8+Math.round(247*hist[bin(v)]);}yield;}
+  if(!DEN.tex){DEN.tex=new THREE.Data3DTexture(B,NX,NY,NZ);DEN.tex.format=THREE.RedFormat;DEN.tex.type=THREE.UnsignedByteType;DEN.tex.minFilter=DEN.tex.magFilter=THREE.LinearFilter;DEN.tex.wrapS=DEN.tex.wrapT=DEN.tex.wrapR=THREE.ClampToEdgeWrapping;DEN.tex.generateMipmaps=false;DEN.tex.unpackAlignment=1;}
+  else DEN.tex.image.data=B;
+  DEN.tex.needsUpdate=true;DEN.hits=hits;const R=rayTracingUniforms;R.uDen.value=DEN.tex;R.uDenO.value.set(o[0],o[1],o[2]);R.uDenS.value.set(1/(NX*h),1/(NY*h),1/(NZ*h));
+  const e=$('#ry-5');if(e)e.textContent=hits?hits.toLocaleString('en-US').replace(/,/g,' '):'–';
 }
 // Sun patches indoors as point sources: read the sun's view at 256 x 256, keep the texels that land inside the building, and
 // merge them on a grid until at most 40 remain. Each carries the sunlight it receives times the reflectance of concrete.
@@ -1872,6 +2108,7 @@ function buildVpl(src){
   const sA=(54/N)*(54/N)/16,pts=[];let sunA=0;
   for(let i=0;i<pa.length;i+=4){const c=Math.round(pb[i+2]/15);if(c>0){pts.push([GMIN[0]+(pa[i]*256+pa[i+1])/65535*37.2,GMIN[1]+(pa[i+2]*256+pa[i+3])/65535*34.5,GMIN[2]+(pb[i]*256+pb[i+1])/65535*30,c*sA]);sunA+=c*sA;}}
   // shown in the Light line, so it can be checked that the sun is found indoors: lit area seen from the sun, and its light
+  SUNP.pts=pts;SUNP.full=!src;SUNP.v++;
   sunInfo=pts.length?' · sun indoors '+sunA.toFixed(1)+' m², '+Math.round(sunA*(.2126*sun.E[0]+.7152*sun.E[1]+.0722*sun.E[2])*5.7)+' klm':' · no sun indoors';
   const sd=(x,y,z)=>{const C=sdfCPU,ix=Math.max(0,Math.min(C.d[0]-1,Math.floor((x-GMIN[0])/C.v))),iy=Math.max(0,Math.min(C.d[1]-1,Math.floor((y-GMIN[1])/C.v))),iz=Math.max(0,Math.min(C.d[2]-1,Math.floor((z-GMIN[2])/C.v)));return C.raw[(iz*C.d[1]+iy)*C.d[0]+ix];};
   const nrmAt=p=>{if(!sdfCPU)return sun.dir;const h=.2,n=[sd(p[0]+h,p[1],p[2])-sd(p[0]-h,p[1],p[2]),sd(p[0],p[1]+h,p[2])-sd(p[0],p[1]-h,p[2]),sd(p[0],p[1],p[2]+h)-sd(p[0],p[1],p[2]-h)],l=Math.hypot(...n);return l>0?n.map(v=>v/l):sun.dir;};
@@ -1969,7 +2206,7 @@ async function init(){
   meterRT=new THREE.WebGLRenderTarget(32,32,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:true});
   dummyTex=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);dummyTex.needsUpdate=true;
   {const ct=concreteTexture(1024);ct.anisotropy=renderer.capabilities.getMaxAnisotropy();rayTracingUniforms.uConc=u(ct);}
-  Object.assign(rayTracingUniforms,{uRad:u(null),uRadK:u(0),uRadH:u(.9),uRadDim:u(new THREE.Vector3(1,1,1)),uVplK:u(0),uVplAmb:u([new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()]),uVplMode:u(0),uVplCount:u(0),uVplP:u(Array.from({length:40},()=>new THREE.Vector3())),uVplN:u(Array.from({length:40},()=>new THREE.Vector3(0,1,0))),uVplF:u(Array.from({length:40},()=>new THREE.Vector3())),uLuxD:screenOutputUniforms.uLuxD,uCacheOK:u(0),uCache2:u(null),uCache2K:u(0),uTapR2:u(.55),uSdfMode:u(0),uSdf:u(null),uSDim:u(new THREE.Vector3(1,1,1)),uSVox:u(.15),uSdfOK:u(0),uAO:u(.75),uWear:u(.7),uTapR:u(.55),uCacheK:u(new THREE.Vector3(1,1,1)),uInk:u(new THREE.Vector3()),uShadowMap:u(dummyTex),uShadowM:u(new THREE.Matrix4()),uPass:u(0),uFwd:u(new THREE.Vector3())});
+  Object.assign(rayTracingUniforms,{uDen:u(null),uDenO:u(new THREE.Vector3()),uDenS:u(new THREE.Vector3(1,1,1)),uGhost:u(0),uRad1:u(null),uRayTint:u(0),uIso:u(null),uIsoOK:u(0),uRad:u(null),uRadK:u(0),uRadH:u(.9),uRadDim:u(new THREE.Vector3(1,1,1)),uVplK:u(0),uVplAmb:u([new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()]),uVplMode:u(0),uVplCount:u(0),uVplP:u(Array.from({length:40},()=>new THREE.Vector3())),uVplN:u(Array.from({length:40},()=>new THREE.Vector3(0,1,0))),uVplF:u(Array.from({length:40},()=>new THREE.Vector3())),uLuxD:screenOutputUniforms.uLuxD,uCacheOK:u(0),uCache2:u(null),uCache2K:u(0),uTapR2:u(.55),uSdfMode:u(0),uSdf:u(null),uSDim:u(new THREE.Vector3(1,1,1)),uSVox:u(.15),uSdfOK:u(0),uAO:u(.75),uWear:u(.7),uTapR:u(.55),uCacheK:u(new THREE.Vector3(1,1,1)),uInk:u(new THREE.Vector3()),uShadowMap:u(dummyTex),uShadowM:u(new THREE.Matrix4()),uPass:u(0),uFwd:u(new THREE.Vector3())});
   meshMat=new THREE.ShaderMaterial({uniforms:rayTracingUniforms,vertexShader:VS_MESH,fragmentShader:FS_MESH,side:THREE.DoubleSide});
   meshMat.polygonOffset=true;meshMat.polygonOffsetFactor=1;meshMat.polygonOffsetUnits=1;
   meshScene=new THREE.Scene();const built=buildMesh();bm=new THREE.Mesh(built.g,meshMat);bm.frustumCulled=false;meshScene.add(bm);
@@ -2034,6 +2271,11 @@ async function init(){
   for(const c of [meshCam,meshOrtho])c.matrixAutoUpdate=c.matrixWorldAutoUpdate=false;
   if(PRE)ensureLive();else{loadPre();loadSdf();}
   ready=true;resize();requestAnimationFrame(animate);
+  // The shaders that only sections use (the two surface counts, the black fill, the section line) are prepared in the
+  // background shortly after start, so that switching a section on does not stall while they are compiled.
+  setTimeout(()=>{try{const tmp=new THREE.Scene();for(const mt of [capB,capF]){const q=new THREE.Mesh(built.g,mt);q.frustumCulled=false;tmp.add(q);}
+      const c2=new THREE.LineSegments(new THREE.BufferGeometry(),cutMesh.material);tmp.add(c2);tmp.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),capMat));
+      if(renderer.compileAsync)renderer.compileAsync(tmp,meshCam).catch(()=>{});}catch(e){console.warn(e);}},1500);
   if(PRE)runPre();
   if(QS.get('sdf'))runSdf(+QS.get('sdf'));
 }
@@ -2053,7 +2295,7 @@ function setUniforms(){
   R.uCameraMatrix.value.copy(worldCamera.matrix);R.uVLen.value=tn;R.uULen.value=tn*worldCamera.aspect;
   const ortho=c.ortho&&c.mode=='orbit';R.uUseOrthographicCamera.value=ortho;R.uOrthoH.value=c.dist*tn*0.6;
   R.uSun.value.set(...sun.dir);R.uSunE.value.set(...sun.E);R.uSkyT.value=S.sky;R.uSkyI.value=sun.skyI;
-  R.uView.value=S.view;R.uBounces.value=S.bounces;R.uLay.value=S.lay;R.uOpen.value=S.open;
+  R.uView.value=S.view;R.uGhost.value=S.rays&&S.view==6?1:0;R.uBounces.value=S.bounces;R.uLay.value=S.lay;R.uOpen.value=S.open;
   const cl=R.uClip.value;let n=0;S.planes.forEach((p,i)=>{if(!p.on)return;let nn=p.n;if(i==4){const h=p.head*D2R,t=p.tilt*D2R;nn=[Math.sin(h)*Math.cos(t),Math.sin(t),-Math.cos(h)*Math.cos(t)];}
     const s=p.flip?-1:1,d=(i==3?-p.v:p.v);cl.set([nn[0]*s,nn[1]*s,nn[2]*s,d*s],n*4);n++;});
   R.uClipN.value=n;R.uClipU.value=S.union?1:0;R.uClipLight.value=S.clipLight?1:0;R.uDay.value=S.day?1:0;
@@ -2125,7 +2367,7 @@ function renderMesh(now){
   cam.matrix.makeBasis(vec(b.r),vec(b.u),vec(b.f).negate()).setPosition(vec(b.pos));cam.matrixWorld.copy(cam.matrix);cam.matrixWorldInverse.copy(cam.matrix).invert();
   R.uFwd.value.set(...b.f);
   glassMesh.visible=!!(S.lay>>8&1)&&S.view<2&&!S.planes.some(p=>p.on);lineMesh.visible=true;
-  {const ck=R.uClipN.value+'|'+Array.from(R.uClip.value).slice(0,R.uClipN.value*4).map(v=>v.toFixed(3)).join();if(ck!=cutKey){cutKey=ck;buildCuts();expForce=performance.now()+1800;}} // a new section re-meters the exposure
+  {const ck=R.uClipN.value+'|'+Array.from(R.uClip.value).slice(0,R.uClipN.value*4).map(v=>v.toFixed(3)).join();if(ck!=cutKey){cutKey=ck;buildCuts();expForce=performance.now()+1800;expT=0;}} // a new section re-meters the exposure
   {const dk0=document.documentElement.dataset.theme=='dark';R.uInk.value.set(...(dk0?[.93,.92,.9]:[.07,.07,.08]));}
   if(S.auto&&S.view<2&&now-expT>200&&expFree(now)){expT=now;
     R.uPass.value=2;const gv=glassMesh.visible;glassMesh.visible=false;lineMesh.visible=false;cutMesh.visible=false;renderer.setRenderTarget(meterRT);renderer.setClearColor(0x000000,1);renderer.clear();renderer.render(meshScene,cam);glassMesh.visible=gv;
@@ -2134,7 +2376,9 @@ function renderMesh(now){
     let v=[];const cut=R.uClipN.value>0;for(let i=0;i<4096;i+=4)if(px[i+1]>127&&(!cut||px[i+2]>127))v.push(px[i]);
     if(cut&&v.length<12){v=[];for(let i=0;i<4096;i+=4)if(px[i+1]>127)v.push(px[i]);}v.sort((x,y)=>x-y);
     if(v.length>=12){const i0=Math.floor(v.length*.2),i1=Math.max(i0+1,Math.floor(v.length*.97));let m=0;for(let i=i0;i<i1;i++)m+=v[i];m=m/(i1-i0)/255*28-14;
-      const target=Math.max(-7,Math.min(11,Math.log2(cut?Math.max(keyFor(m),.17):keyFor(m))-m));if(Math.abs(target-S.ev)>.03)lastChange=Math.max(lastChange,now-900);S.ev+=(target-S.ev)*0.3;S.exp=Math.pow(2,S.ev);
+      const target=Math.max(-7,Math.min(11,Math.log2(cut?Math.max(keyFor(m),.17):keyFor(m))-m));if(Math.abs(target-S.ev)>.03)lastChange=Math.max(lastChange,now-900);
+      // a large jump (stepping indoors, switching a section on) is taken at once instead of creeping there over seconds of black
+      {const dv=target-S.ev;S.ev+=Math.abs(dv)>1.5?dv:dv*0.3;}S.exp=Math.pow(2,S.ev);
       syncExp();R.uExp.value=S.exp;}}
   R.uPass.value=0;const dk=document.documentElement.dataset.theme=='dark';
   // 1. depth of the scene and a mask of the outlines  2. the picture  3. lighter lines where solids meet  4. black outlines and section line
@@ -2161,6 +2405,7 @@ function renderMesh(now){
   bm.visible=false;glassMesh.visible=false;lineMesh.visible=true;cutMesh.visible=R.uClipN.value>0; // the outline of every solid is drawn in black in all display modes
   if(S.view==6&&dk)LU.set(.93,.92,.9);else LU.set(.2,.2,.21);
   renderer.render(meshScene,cam);bm.visible=true;glassMesh.visible=gv;
+  if(S.rays&&sdfCPU)raysDraw(now,cam,W);
 }
 // Automatic exposure re-meters when the view changes, not when the light does: moving the sun or the hour with a fixed view
 // keeps the exposure where it was, so the room is seen to brighten and darken, as with a locked camera.
@@ -2201,6 +2446,10 @@ function animate(now){
     // real-time path: the mesh is drawn only when something changed; the light store is refined a few layers at a time
     const raw=now-lastFrameT;lastFrameT=now;
     if(RAD.job&&usePre){if(RAD.job.next().done){RAD.job=null;touch();}}
+    // the smooth field of the lux contours follows the light once the sun is at rest and the radiosity is solved
+    if(S.view==5&&usePre&&sdfCPU&&preTex&&!RAD.job&&!cameraIsMoving&&now-sunChangeT>350){const k=[preT,sun.skyI.toFixed(3),RAD.done&&sun.alt>0?RAD.fadeT:0].join();
+      if(k!=ISO.key){ISO.key=k;try{isoBuild();}catch(e){console.warn(e);}touch();}}
+    rayTracingUniforms.uIsoOK.value=usePre&&ISO.tex?1:0;rayTracingUniforms.uRayTint.value=S.rays&&RAYS.tint&&DEN.tex&&DEN.hits?1:0;
     if(cameraIsMoving){emaF+=(Math.min(raw,100)-emaF)*.15;
       if(emaF>26&&moveScale>.5){moveScale=moveScale>.8?.8:moveScale>.65?.65:.5;emaF=18;}else if(emaF<12.5&&moveScale<1){moveScale=moveScale<.65?.65:moveScale<.8?.8:1;emaF=18;}
       setScale(moveScale);}
@@ -2213,7 +2462,7 @@ function animate(now){
       if(slowN>10&&usePre){S.sunTrace=false;slowN=0;$('#g-suntrace').checked=false;const w=$('#g-warn');w.style.display='block';w.textContent='The sun trace was slowing this computer down and has been switched off. The view keeps the stored sky light and the direct sun. It can be switched back on under Light.';}
       else{bakeSome(layersPerFrame);bindLight();}}
     // while only the background trace is running the picture changes slowly: four redraws a second leave the card free for the trace
-    if(cameraIsMoving||now-lastChange<1200||((baking||RAD.job||(live&&!bakeReady&&!solveOff)||(!live&&!preData)||(usePre&&sunOn&&liveAsked&&bakeN<BM&&!solveOff))&&now-lastDraw>250)){renderMesh(now);lastDraw=now;}
+    if(cameraIsMoving||now-lastChange<1200||(S.rays&&(now<RAYS.end+80||DEN.job))||((baking||RAD.job||(live&&!bakeReady&&!solveOff)||(!live&&!preData)||(usePre&&sunOn&&liveAsked&&bakeN<BM&&!solveOff))&&now-lastDraw>250)){renderMesh(now);lastDraw=now;}
     $('#r-spp').textContent=usePre?(!sunOn||solveOff?(sun.alt<=0?'stored sky light · ready':(RAD.job?'stored sky light · solving the sun radiosity '+Math.round(RAD.prog*100)+'%':RAD.done?'stored sky light + sun radiosity · ready':'stored sky light + sun bounce (quick) · ready')+sunInfo):!bakeReady?'stored sky light · preparing the sun trace…':!liveAsked?'stored sky light · ready':baking||bakeN<BM?'stored sky light · tracing the sun '+Math.round(100*(bakeN+bakeLayer/(GDIM[2]*2))/BM)+'%':'stored sky light + traced sun · ready'):!live?'loading the stored light…':solveOff?'sun and plain sky only · see Light':!bakeReady?'preparing the live solve…':baking?'solving · '+Math.round(100*(bakeN+bakeLayer/(GDIM[2]*4))/BAKE_MAX)+'%':'live solve · ready';
     const cb=camBasis(),hd0=Math.atan2(cb.f[0],-cb.f[2])/D2R+S.rot;$('#needle').setAttribute('transform','rotate('+(-hd0)+')');
     return;
