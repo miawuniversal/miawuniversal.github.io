@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agentic excavation · a catalogue and the agents that learn from it</title>
+<meta name="claude:search" content="Agentic excavation has two parts. The catalogue shows 21 works of cave and rock-cut architecture, from Spanish cave houses and the wine cellars of Baltanás to Elephanta, Kailasa, Lalibela, Matmata and modern buildings, each as an orbiting axonometric line drawing that plays a time lapse of its excavation, with plans, sections, details and annotations, and one colour per project. The agentic excavation view turns each project into a digging rule: agents enter a generated hill from its contour lines and dig those typologies without colliding, coloured by room type, terrace, typology or agent. Black-and-white interface.">
+<link rel="stylesheet" href="style.css"></head><body>
+<div id="app">
+ <section id="catalog" class="view on">
+  <div class="hd"><h1 class="serif">Agentic excavation</h1><div class="seg vw"><button data-view="catalog">Catalogue</button><button data-view="agents">Agentic excavation</button></div><span class="mono" id="count" style="color:var(--mut)"></span><span class="sp"></span>
+   <div class="seg"><button data-mode="cast">Negative</button><button data-mode="plan">Plan</button><button data-mode="section">Section</button></div>
+   <div class="grp"><span class="lbl mono">Speed</span><button class="tg" data-t="crestart" title="Restart the cycle" style="margin-right:6px">↺</button><button class="tg" data-t="cpause" style="margin-right:6px">❚❚</button><div class="seg"><button data-speed="0.25">¼×</button><button data-speed="0.5">½×</button><button data-speed="1">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button></div></div><button class="tg" data-t="orbit">Orbit</button><button class="tg" data-t="common">Common scale</button></div>
+  <div class="bar">
+   <div class="grp"><span class="lbl mono">Family</span><div class="seg"><button data-fam="all">All</button><button data-fam="es">Spain · vernacular</button><button data-fam="ver">World · vernacular</button><button data-fam="mon">Monumental</button></div></div>
+   <div class="grp"><span class="lbl mono">How it is dug</span><div class="seg"><button data-strat="all">All</button><button data-strat="slope">Into the slope</button><button data-strat="cliff">Cliff</button><button data-strat="pit">Sunken court</button><button data-strat="down">Downward</button><button data-strat="mono">Monolith</button></div></div>
+   <span class="sp"></span>
+   <div class="grp"><span class="lbl mono">Order</span><div class="seg"><button data-sort="cat">Code</button><button data-sort="chron">Chronology</button><button data-sort="size">Size</button></div></div>
+  </div>
+  <div id="grid"></div>
+ </section>
+ <section id="detail" class="view">
+  <div class="hd"><button class="tg" id="back">← Catalogue</button><span class="mono" id="d-no" style="color:var(--mut)"></span><h1 class="serif" id="d-title" style="font-size:17px;overflow:hidden;text-overflow:ellipsis;flex:none;max-width:34%"></h1><span id="d-rule" class="serif"></span><button class="tg" id="dig">Dig it on the hill →</button>
+   <button class="tg" id="infobtn" aria-expanded="false">Info</button>
+   <span class="nav"><button id="prev" title="Previous (←)">←</button> <button id="next" title="Next (→)">→</button></span></div>
+  <div class="main">
+   <div class="left">
+    <div id="stage"><canvas></canvas><img id="srcbig" alt=""><button class="ov sidenav l" data-nav="-1" title="Previous project (←)" aria-label="Previous project">‹</button><button class="ov sidenav r" data-nav="1" title="Next project (→)" aria-label="Next project">›</button>
+     <div class="ov tl"><div class="seg" id="modegrp"><button data-mode="cast">Negative</button><button data-mode="plan">Plan</button><button data-mode="section">Section</button></div><button class="tg" id="to3d" style="display:none">← Back to 3D</button><button class="tg" data-t="orbit">Orbit</button></div>
+     <div class="ov tr" id="cutgrp"><span class="lbl mono">Cut</span><div class="seg"><button data-cut="plan">Plan</button><button data-cut="half">Half</button><button data-cut="quarter">Quarter</button><button data-cut="none">None</button></div><input type="range" id="cutpos" title="Cut position"></div>
+     <div id="cap"></div>
+     <div id="tl"><button class="pp" id="pp">❚❚</button><button class="pp" data-t="crestart" title="Restart the time lapse">↺</button><div id="track"><div class="rail"></div><div class="fill" id="fill"></div><div class="knob" id="knob"></div></div>
+      <div class="seg"><button data-speed="0.25">¼×</button><button data-speed="0.5">½×</button><button data-speed="1">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button></div><button class="tg" data-t="loop">Loop</button></div>
+    </div>
+    <div id="strip"></div>
+   </div>
+   <aside class="right" id="info"></aside>
+  </div>
+ </section>
+ <section id="agents" class="view">
+  <div class="hd"><h1 class="serif">Agentic excavation</h1><div class="seg vw"><button data-view="catalog">Catalogue</button><button data-view="agents">Agentic excavation</button></div><span class="sp"></span>
+   <div class="grp"><span class="lbl mono">Colour by</span><div class="seg"><button data-col="kind">Room type</button><button data-col="tier">Terrace</button><button data-col="typ">Typology</button><button data-col="agent">Agent</button></div></div>
+   <div class="grp"><span class="lbl mono">Speed</span><button class="tg" data-t="cpause" style="margin-right:6px">❚❚</button><div class="seg"><button data-speed="0.25">¼×</button><button data-speed="0.5">½×</button><button data-speed="1">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button></div></div><button class="tg" id="ag-reset">↺ Restart</button><button class="tg" id="ag-terrain">New terrain</button></div>
+  <div class="agmain"><div id="ag-stage"><canvas id="ag-cv"></canvas></div>
+   <aside class="agside"><div class="th"><span>Rule · from the catalogue</span><span>value</span></div><div id="ag-ctl"></div>
+    <div class="th"><span>Swarm · how the agents behave</span><span></span></div><div id="ag-run"></div>
+    <div class="th"><span>Typologies from the catalogue</span><button id="ag-all">all</button></div><div id="ag-chips"></div><div id="ag-tn" class="serif"></div>
+    <div class="th"><span>Schedule of rooms</span><span>no.</span></div><div id="ag-leg"></div><div class="sp"></div>
+    <div id="ag-cap" class="mono"></div></aside></div>
+ </section>
+</div>
+<div id="prep" class="mono">Preparing the drawings…</div>
+<div id="err"><div><p class="serif" style="font-size:19px;margin-bottom:6px">The browser did not hand over a WebGL 2 context.</p><p style="color:var(--mut);max-width:520px;margin:0 auto 14px">The catalogue drawings need it. This usually clears after a reload, or after closing other tabs that draw in 3D. The agentic excavation does not need it and works now.</p><p class="mono" id="err-why" style="color:var(--mut);margin-bottom:14px"></p><button class="tg" id="err-retry">Try again</button> <button class="tg on" id="err-ag">Open the agentic excavation</button></div></div>
+<script src="sdf.js"></script>
+<script src="projects1.js"></script>
+<script src="projects2.js"></script>
+<script src="projects3.js"></script>
+<script src="projects4.js"></script>
+<script src="vol/meta.js"></script>
+<script src="gl.js"></script>
+<script src="details.js"></script>
+<script src="agents.js"></script>
+<script src="app.js"></script>
+<style>
+#miaws-cinta{position:fixed;left:16px;bottom:16px;z-index:2147483000;display:flex;align-items:center;
+  gap:10px;background:rgba(17,17,17,.92);color:#FFFFFF;border-radius:999px;padding:9px 9px 9px 16px;
+  font:400 13px/1 ui-sans-serif,-apple-system,"Helvetica Neue",sans-serif;
+  box-shadow:0 6px 24px rgba(0,0,0,.28);backdrop-filter:blur(8px)}
+#miaws-cinta b{font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:11px}
+#miaws-cinta span{color:#9A9A9A}
+#miaws-cinta a{background:#E50DE5;color:#0A0A0A;text-decoration:none;font-weight:700;
+  border-radius:999px;padding:8px 15px;white-space:nowrap}
+#miaws-cinta a:hover{filter:brightness(1.08)}
+@media (max-width:620px){#miaws-cinta span{display:none}#miaws-cinta{left:10px;bottom:10px}}
+</style>
+<div id="miaws-cinta"><b>miaws</b><span>Foundations &middot; ETSAM UPM</span><a href="https://miaws.com/apply" target="_blank" rel="noopener">Apply</a></div>
+</body></html>
